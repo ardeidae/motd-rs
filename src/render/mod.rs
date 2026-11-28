@@ -2,13 +2,13 @@
 
 mod sanitize;
 mod theme;
+mod widgets;
 
 pub use sanitize::{OutputCharset, sanitize};
 pub use theme::{Glyphs, Icon, Palette};
+pub use widgets::{BAR_WIDTH, bar, format_percent, format_size, truncate_middle};
 
-use crate::model::{
-    Host, Item, Section, SectionId, Value, load_items, memory_items, usage_percent, users_items,
-};
+use crate::model::{Host, Item, Section, SectionId, Value, load_items, memory_items, users_items};
 
 /// Shown when a value could not be read.
 pub const UNKNOWN: &str = "?";
@@ -231,40 +231,6 @@ fn states_line(sections: &[Section], id: SectionId, charset: OutputCharset) -> O
     (!parts.is_empty()).then(|| format!("{id} {}", parts.join("  ")))
 }
 
-/// IEC size in at most 4 characters, no locale: `999B`, `1.0K`, `9.9M`,
-/// `38G`, `222M`, `16E`. One decimal below 10 units, none from 10 up; a
-/// value that would need 4 digits moves to the next unit (`1000M` → `1.0G`).
-#[must_use]
-pub fn format_size(bytes: u64) -> String {
-    const UNITS: [char; 6] = ['K', 'M', 'G', 'T', 'P', 'E'];
-    if bytes < 1000 {
-        return format!("{bytes}B");
-    }
-    let bytes = u128::from(bytes);
-    let mut divisor: u128 = 1;
-    for unit in UNITS {
-        divisor *= 1024;
-        // Rounded to the nearest tenth, then to the nearest unit.
-        let tenths = (bytes * 10 + divisor / 2) / divisor;
-        if tenths < 100 {
-            return format!("{}.{}{unit}", tenths / 10, tenths % 10);
-        }
-        let whole = (bytes + divisor / 2) / divisor;
-        if whole < 1000 {
-            return format!("{whole}{unit}");
-        }
-    }
-    // Unreachable: u64::MAX is 16E.
-    UNKNOWN.to_owned()
-}
-
-/// `used` as a whole percentage of `total` ([`usage_percent`]: rounded up,
-/// like `df` and like the thresholds). `?` when `total` is 0.
-#[must_use]
-pub fn format_percent(used: u64, total: u64) -> String {
-    usage_percent(used, total).map_or_else(|| UNKNOWN.to_owned(), |percent| format!("{percent}%"))
-}
-
 /// Compact uptime: `42m`, `5h07m`, `19d 0h06m`.
 #[must_use]
 pub fn format_uptime(secs: u64) -> String {
@@ -337,49 +303,6 @@ mod tests {
         let failed = vec![Section::failed(SectionId::Load, "timeout")];
         assert_eq!(load_line(&failed).unwrap(), "load ?");
         assert_eq!(load_line(&[]), None);
-    }
-
-    #[test]
-    fn size_formats() {
-        let cases: [(u64, &str); 16] = [
-            (0, "0B"),
-            (999, "999B"),
-            (1000, "1.0K"),
-            (1024, "1.0K"),
-            (1536, "1.5K"),
-            (10_188, "9.9K"),
-            (10_189, "10K"),
-            (222 * 1024 * 1024, "222M"),
-            (1023 * 1024 * 1024, "1.0G"),
-            (999 * 1024 * 1024, "999M"),
-            (999 * 1024 * 1024 + 512 * 1024, "1.0G"),
-            (38 * (1 << 30), "38G"),
-            (1_288_490_189, "1.2G"),
-            (3_624_796 * 1024, "3.5G"),
-            (1 << 60, "1.0E"),
-            (u64::MAX, "16E"),
-        ];
-        for (bytes, text) in cases {
-            assert_eq!(format_size(bytes), text, "{bytes}");
-            assert!(format_size(bytes).len() <= 4, "{bytes}");
-        }
-        // Every power of two and its neighbours stay within 4 characters.
-        for shift in 0..64 {
-            for bytes in [(1_u64 << shift) - 1, 1 << shift, (1 << shift) + 1] {
-                assert!(format_size(bytes).len() <= 4, "{bytes}");
-            }
-        }
-    }
-
-    #[test]
-    fn percent_formats() {
-        assert_eq!(format_percent(0, 10), "0%");
-        assert_eq!(format_percent(7900, 10_000), "79%");
-        assert_eq!(format_percent(7901, 10_000), "80%");
-        assert_eq!(format_percent(1, 10_000), "1%");
-        assert_eq!(format_percent(10, 10), "100%");
-        assert_eq!(format_percent(u64::MAX, u64::MAX), "100%");
-        assert_eq!(format_percent(1, 0), "?");
     }
 
     #[test]
