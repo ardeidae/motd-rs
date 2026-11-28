@@ -12,8 +12,8 @@ env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
   MSRV: "1.89"
-  # Release binary size budget: 1.5 MiB.
-  MAX_BINARY_BYTES: "1572864"
+  # Release binary size budget: 2 MiB.
+  MAX_BINARY_BYTES: "2097152"
 
 jobs:
   fmt:

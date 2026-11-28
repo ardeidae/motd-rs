@@ -27,14 +27,19 @@ fn fixture(name: &str) -> String {
     format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"))
 }
 
+/// `minimal` has no mount table and no meminfo: both columns are unknown.
+const MINIMAL: &str = "\
+raspberrypi  Debian GNU/Linux 13 (trixie)  6.12.20-v8+ aarch64  up 19d 0h06m
+net ?  procs 0  load ?
+DISKS         MEMORY
+? unreadable  ? unreadable
+";
+
 #[test]
 fn renders_minimal_fixture() {
     let out = run(&["--sysroot", &fixture("minimal")]);
     assert!(out.status.success());
-    assert_eq!(
-        String::from_utf8(out.stdout).unwrap(),
-        "raspberrypi  Debian GNU/Linux 13 (trixie)  6.12.20-v8+ aarch64  up 19d 0h06m\nnet ?\nprocs 0  load ?\nram ?\ndisks ?\n"
-    );
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), MINIMAL);
     assert_eq!(String::from_utf8_lossy(&out.stderr), "");
 }
 
@@ -44,7 +49,7 @@ fn missing_root_still_succeeds() {
     assert!(out.status.success());
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
-        "?\nnet ?\nprocs ?  load ?\nram ?\ndisks ?\n"
+        "?\nnet ?  procs ?  load ?\nDISKS         MEMORY\n? unreadable  ? unreadable\n"
     );
 }
 
@@ -168,10 +173,11 @@ fn a_broken_config_does_not_stop_the_run() {
     ]);
     std::fs::remove_dir_all(&dir).unwrap();
     assert!(out.status.success());
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.starts_with("raspberrypi "), "{text}");
     assert!(
-        String::from_utf8(out.stdout)
-            .unwrap()
-            .starts_with("raspberrypi ")
+        text.contains("\n!! config error (motd-rs --check-config)\n"),
+        "{text}"
     );
 }
 
@@ -188,10 +194,7 @@ fn output_writes_the_file_not_stdout() {
     assert!(out.status.success());
     assert_eq!(String::from_utf8_lossy(&out.stdout), "");
     assert_eq!(String::from_utf8_lossy(&out.stderr), "");
-    assert_eq!(
-        std::fs::read_to_string(&target).unwrap(),
-        "raspberrypi  Debian GNU/Linux 13 (trixie)  6.12.20-v8+ aarch64  up 19d 0h06m\nnet ?\nprocs 0  load ?\nram ?\ndisks ?\n"
-    );
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), MINIMAL);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -233,48 +236,34 @@ fn renders_captured_machines() {
     assert!(out.status.success());
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
-        "rpi4-ubuntu  Ubuntu 24.04.4 LTS  6.8.0-1057-raspi aarch64  up 158d 17h47m  Wed 25 Nov 14:01 CET\nnet eth0 192.0.2.1\nusers 1 (2 sessions)\nprocs 98  load 1.56 2.67 3.05 /4\nram 55% 4.2G/7.6G  swap none  cache 3.1G  buffers 244M\ndisks / 23% 47G/211G  /boot/firmware 38% 189M/504M\n"
+        "\
+rpi4-ubuntu  Ubuntu 24.04.4 LTS  6.8.0-1057-raspi aarch64  up 158d 17h47m       Wed 25 Nov 14:01 CET
+net eth0 192.0.2.1  users 1 (2 sessions)  procs 98  load 1.56 2.67 3.05 /4
+DISKS                                  MEMORY
+/              [##--------]  23% 211G  ram  [#####-----]  55% 4.2G/7.6G
+/boot/firmware [####------]  38% 504M  swap none
+                                       cache 3.1G  buffers 244M
+"
     );
     let out = run(&["--sysroot", &fixture("container")]);
     assert!(out.status.success());
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
-        "container  Debian GNU/Linux 11 (bullseye)  6.8.0-149-generic x86_64  up 18h24m  Wed 25 Nov 12:35 UTC\nnet eth0 192.0.2.5\nprocs 1  load 5.60 4.84 4.08 /20\nram 54% 12G/23G  swap 18% 6.9G/40G  cache 9.3G  buffers 1.8G\ndisks / 81% 16G/20G\n"
+        "\
+container  Debian GNU/Linux 11 (bullseye)  6.8.0-149-generic x86_64  up 18h24m  Wed 25 Nov 12:35 UTC
+net eth0 192.0.2.5  procs 1  load 5.60 4.84 4.08 /20
+DISKS                     MEMORY
+/ [########--]  81%  20G  ram  [#####-----]  54%   12G/23G
+                          swap [##--------]  18%  6.9G/40G
+                          cache 9.3G  buffers 1.8G
+"
     );
 }
 
-#[test]
-fn watched_ports_line() {
-    let dir = scratch("ports");
-    let config = dir.join("config.toml");
-    std::fs::write(
-        &config,
-        "[ports]\nwatch = [\"22/tcp\", \"6443/tcp\", \"80/tcp\", \"53/udp\"]\n",
-    )
-    .unwrap();
-    let out = run(&[
-        "--sysroot",
-        &fixture("rpi4-ubuntu"),
-        "--config",
-        config.to_str().unwrap(),
-    ]);
-    std::fs::remove_dir_all(&dir).unwrap();
-    assert!(out.status.success());
-    let text = String::from_utf8(out.stdout).unwrap();
-    assert!(
-        text.ends_with(
-            "\nports 22/tcp listening  6443/tcp listening  80/tcp closed  53/udp listening\n"
-        ),
-        "{text}"
-    );
-    let ports_lines = text.lines().filter(|l| l.starts_with("ports ")).count();
-    assert_eq!(ports_lines, 1, "{text}");
-}
-
-/// Runs `fixture` with `config` and returns the output lines that start
-/// with `services`.
-fn services_lines(fixture_name: &str, config_text: &str) -> Vec<String> {
-    let dir = scratch(&format!("services-{fixture_name}"));
+/// Runs `fixture` with `config` and returns the rows of the grid column
+/// titled `title`, without the title.
+fn column_rows(fixture_name: &str, config_text: &str, title: &str) -> Vec<String> {
+    let dir = scratch(&format!("column-{fixture_name}-{title}"));
     let config = dir.join("config.toml");
     std::fs::write(&config, config_text).unwrap();
     let out = run(&[
@@ -286,44 +275,116 @@ fn services_lines(fixture_name: &str, config_text: &str) -> Vec<String> {
     std::fs::remove_dir_all(&dir).unwrap();
     assert!(out.status.success());
     assert_eq!(String::from_utf8_lossy(&out.stderr), "");
-    String::from_utf8(out.stdout)
-        .unwrap()
-        .lines()
-        .filter(|line| line.starts_with("services"))
-        .map(str::to_owned)
+    let text = String::from_utf8(out.stdout).unwrap();
+    let mut lines = text.lines();
+    let Some(start) = lines.by_ref().find_map(|line| {
+        line.split("  ")
+            .any(|cell| cell.trim() == title)
+            .then(|| line.find(title))
+            .flatten()
+    }) else {
+        return Vec::new();
+    };
+    lines
+        .map(|line| line.get(start..).unwrap_or("").trim().to_owned())
+        .take_while(|cell| !cell.is_empty())
         .collect()
 }
 
 #[test]
-fn watched_services_line() {
+fn watched_ports_column() {
+    let config = "[ports]\nwatch = [\"22/tcp\", \"6443/tcp\", \"80/tcp\", \"53/udp\"]\n";
+    assert_eq!(
+        column_rows("rpi4-ubuntu", config, "PORTS"),
+        [
+            "22/tcp   listening",
+            "6443/tcp listening",
+            "80/tcp      closed",
+            "53/udp   listening"
+        ]
+    );
+}
+
+#[test]
+fn watched_services_column() {
     // `minimal` has a fake systemd that knows ssh.service, and no process.
     assert_eq!(
-        services_lines(
+        column_rows(
             "minimal",
-            "[services]\nwatch = [\"ssh\", \"nope.timer\", \"process:sshd\"]\n"
+            "[services]\nwatch = [\"ssh\", \"nope.timer\", \"process:sshd\"]\n",
+            "SERVICES"
         ),
-        ["services ssh running  nope.timer not-found  sshd inactive"]
+        [
+            "ssh          running",
+            "nope.timer not-found",
+            "sshd        inactive"
+        ]
     );
     // Unit states captured on `rpi4-ubuntu`: apport is masked, auditd has no
     // unit file, nginx was trimmed from the capture.
     assert_eq!(
-        services_lines(
+        column_rows(
             "rpi4-ubuntu",
-            "[services]\nwatch = [\"ssh\", \"k3s\", \"ufw\", \"apt-daily\", \"apport\", \"auditd\", \"process:sshd\", \"process:nginx\"]\n"
+            "[display]\nmax_rows = 20\n[services]\nwatch = [\"ssh\", \"k3s\", \"ufw\", \"apt-daily\", \"apport\", \"auditd\", \"process:sshd\", \"process:nginx\"]\n",
+            "SERVICES"
         ),
         [
-            "services ssh running  k3s running  ufw exited  apt-daily inactive  apport inactive  auditd not-found  sshd running  nginx inactive"
+            "ssh         running",
+            "k3s         running",
+            "ufw          exited",
+            "apt-daily  inactive",
+            "apport     inactive",
+            "auditd    not-found",
+            "sshd        running",
+            "nginx      inactive"
         ]
     );
     // No systemd in the container: units are unknown, processes are still
     // found in /proc.
     assert_eq!(
-        services_lines(
+        column_rows(
             "container",
-            "[services]\nwatch = [\"ssh\", \"process:sleep\"]\n"
+            "[services]\nwatch = [\"ssh\", \"process:sleep\"]\n",
+            "SERVICES"
         ),
-        ["services ssh ?  sleep running"]
+        ["ssh         ?", "sleep running"]
     );
-    // Nothing watched (the default): no line.
-    assert_eq!(services_lines("minimal", ""), Vec::<String>::new());
+    // Nothing watched (the default): no column.
+    assert_eq!(column_rows("minimal", "", "SERVICES"), Vec::<String>::new());
+}
+
+#[test]
+fn problems_are_repeated_in_the_alert_line() {
+    let dir = scratch("alerts");
+    let config = dir.join("config.toml");
+    std::fs::write(
+        &config,
+        "[services]\nwatch = [\"ssh\", \"process:nginx\"]\n[ports]\nwatch = [\"80/tcp\"]\n",
+    )
+    .unwrap();
+    let out = run(&[
+        "--sysroot",
+        &fixture("rpi4-ubuntu"),
+        "--config",
+        config.to_str().unwrap(),
+    ]);
+    std::fs::remove_dir_all(&dir).unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(
+        text.lines().nth(2),
+        Some("!! nginx inactive   !! 80/tcp closed"),
+        "{text}"
+    );
+}
+
+#[test]
+fn width_option_sets_the_layout() {
+    let out = run(&["--sysroot", &fixture("container"), "--width", "40"]);
+    assert!(out.status.success());
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.lines().all(|l| l.chars().count() <= 40), "{text}");
+    assert!(
+        text.contains("\nDISKS\n/ [########--]  81%  20G\nMEMORY\n"),
+        "{text}"
+    );
 }

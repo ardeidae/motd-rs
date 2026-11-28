@@ -126,22 +126,34 @@ pub fn run(options: &Options) -> Result<String, Error> {
     };
     let charset =
         render::OutputCharset::resolve(config.display.charset, |name| std::env::var_os(name));
-    let mut out = render::host_line(&report.host, charset);
-    out.push('\n');
-    let lines = [
-        render::net_line(&report.sections, charset),
-        render::users_line(&report.sections),
-        render::load_line(&report.sections),
-        render::memory_line(&report.sections),
-        render::disks_line(&report.sections, charset),
-        render::ports_line(&report.sections, charset),
-        render::services_line(&report.sections, charset),
-    ];
-    for line in lines.into_iter().flatten() {
-        out.push_str(&line);
-        out.push('\n');
-    }
-    Ok(out)
+    let display = &config.display;
+    let options = render::TextOptions {
+        width: output_width(display.width, options, ctx.sys.as_ref()),
+        max_rows: usize::from(display.max_rows.max(1)),
+        header: &display.header,
+        columns: &display.columns,
+        glyphs: render::Glyphs::new(display.icons, charset),
+        // `auto` (terminal detection, `NO_COLOR`, `CLICOLOR_FORCE`) is not
+        // resolved yet: it stays off, the safe side for files and pipes.
+        palette: render::Palette::new(display.color == config::ColorMode::Always),
+        charset,
+    };
+    Ok(render::text(&report, &options))
+}
+
+/// Columns available: the configured number, else the terminal's, else 100
+/// (a file, a pipe). A file written with `--output` is read later in other
+/// terminals, so the terminal running the command does not count then.
+fn output_width(width: config::Width, options: &Options, sys: &dyn sys::Sys) -> usize {
+    const DEFAULT: u16 = 100;
+    let columns = match width {
+        config::Width::Fixed(columns) => columns,
+        config::Width::Auto if options.output.is_some() => DEFAULT,
+        config::Width::Auto => sys.term_width().unwrap_or(DEFAULT),
+    };
+    // Narrower than this, not even one grid column fits: the terminal wraps
+    // instead.
+    usize::from(columns.max(config::MIN_WIDTH))
 }
 
 /// `--check-config`: finds the config file a run would use and validates it.
