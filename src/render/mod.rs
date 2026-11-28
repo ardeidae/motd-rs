@@ -1,8 +1,10 @@
 //! Rendering: pure functions from collected facts to text.
 
 mod sanitize;
+mod theme;
 
 pub use sanitize::{OutputCharset, sanitize};
+pub use theme::{Glyphs, Icon, Palette};
 
 use crate::model::{
     Host, Item, Section, SectionId, Value, load_items, memory_items, usage_percent, users_items,
