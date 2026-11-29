@@ -5,6 +5,11 @@ use std::process::{Command, Output};
 const BIN: &str = env!("CARGO_BIN_EXE_motd-rs");
 
 fn run(args: &[&str]) -> Output {
+    run_env(args, &[])
+}
+
+/// Runs with a clean environment plus `vars`.
+fn run_env(args: &[&str], vars: &[(&str, &str)]) -> Output {
     Command::new(BIN)
         .args(args)
         .env_remove("MOTD_RS_CONFIG")
@@ -13,6 +18,11 @@ fn run(args: &[&str]) -> Output {
         .env_remove("LC_ALL")
         .env_remove("LC_CTYPE")
         .env_remove("LANG")
+        // Same for colour: `auto` must not pick up the developer's settings.
+        .env_remove("NO_COLOR")
+        .env_remove("CLICOLOR_FORCE")
+        .env_remove("TERM")
+        .envs(vars.iter().copied())
         .output()
         .expect("binary runs")
 }
@@ -387,4 +397,45 @@ fn width_option_sets_the_layout() {
         text.contains("\nDISKS\n/ [########--]  81%  20G\nMEMORY\n"),
         "{text}"
     );
+}
+
+#[test]
+fn auto_colour_follows_terminal_and_environment() {
+    // A root with only `fake.toml`: stdout is a (fake) terminal.
+    let dir = scratch("colour");
+    std::fs::write(dir.join("fake.toml"), "[sys]\nstdout_is_terminal = true\n").unwrap();
+    let root = dir.to_str().unwrap();
+    let escapes = |out: &Output| {
+        assert!(out.status.success());
+        out.stdout.contains(&0x1b)
+    };
+    assert!(escapes(&run(&["--sysroot", root])));
+    assert!(!escapes(&run_env(
+        &["--sysroot", root],
+        &[("NO_COLOR", "1")]
+    )));
+    assert!(!escapes(&run_env(
+        &["--sysroot", root],
+        &[("TERM", "dumb")]
+    )));
+    assert!(escapes(&run_env(
+        &["--sysroot", root, "--color", "always"],
+        &[("NO_COLOR", "1")]
+    )));
+    assert!(!escapes(&run(&["--sysroot", root, "--color", "never"])));
+
+    // Not a terminal: a pipe gets colour only when forced.
+    let pipe = fixture("minimal");
+    assert!(!escapes(&run(&["--sysroot", &pipe])));
+    assert!(escapes(&run_env(
+        &["--sysroot", &pipe],
+        &[("CLICOLOR_FORCE", "1")]
+    )));
+
+    // A file written with `--output` is not the terminal running the command.
+    let target = dir.join("50-motd-rs");
+    let out = run(&["--sysroot", root, "--output", target.to_str().unwrap()]);
+    assert!(out.status.success());
+    assert!(!std::fs::read(&target).unwrap().contains(&0x1b));
+    std::fs::remove_dir_all(&dir).unwrap();
 }

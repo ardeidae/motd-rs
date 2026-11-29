@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::ffi::{CStr, CString};
 use std::fmt;
-use std::io;
+use std::io::{self, IsTerminal};
 use std::mem::MaybeUninit;
 use std::net::Ipv4Addr;
 use std::os::unix::ffi::OsStrExt;
@@ -81,6 +81,10 @@ pub trait Sys: Send + Sync + fmt::Debug {
 
     /// Width of the terminal on stdout, `None` if stdout is not a terminal.
     fn term_width(&self) -> Option<u16>;
+
+    /// Whether stdout is a terminal. Separate from [`Sys::term_width`]: a
+    /// serial console is a terminal that reports no width.
+    fn stdout_is_terminal(&self) -> bool;
 
     /// Hardware name of the running kernel (`uname -m`): `x86_64`, `aarch64`,
     /// `armv7l`… It can differ from the build target, e.g. a 32-bit binary on
@@ -190,6 +194,10 @@ impl Sys for RealSys {
         // SAFETY: zero-initialised, then filled by a successful ioctl.
         let ws = unsafe { ws.assume_init() };
         (ws.ws_col > 0).then_some(ws.ws_col)
+    }
+
+    fn stdout_is_terminal(&self) -> bool {
+        io::stdout().is_terminal()
     }
 
     fn machine(&self) -> io::Result<String> {
@@ -308,6 +316,8 @@ pub struct FakeSys {
     pub local_time: Option<String>,
     /// Fixed terminal width.
     pub term_width: Option<u16>,
+    /// Whether stdout is a terminal (`false` by default: a file or a pipe).
+    pub stdout_is_terminal: bool,
     /// `getifaddrs` answer.
     pub interfaces: Vec<Ipv4Interface>,
     /// `statvfs` answers, by mount point.
@@ -340,6 +350,10 @@ impl Sys for FakeSys {
 
     fn term_width(&self) -> Option<u16> {
         self.term_width
+    }
+
+    fn stdout_is_terminal(&self) -> bool {
+        self.stdout_is_terminal
     }
 
     fn machine(&self) -> io::Result<String> {
@@ -398,6 +412,7 @@ mod tests {
         assert!(text.split(' ').count() >= 5, "{text}");
         // Test runs capture stdout: not a terminal.
         let _ = RealSys.term_width();
+        let _ = RealSys.stdout_is_terminal();
     }
 
     #[test]

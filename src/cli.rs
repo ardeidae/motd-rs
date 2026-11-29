@@ -23,7 +23,8 @@ Options:
       --width <auto|N>          Output width in columns (N >= 20); auto = terminal, 100 otherwise
       --icons <ascii|nerd>      Icon set (nerd needs a Nerd Font)
       --color <auto|always|never>
-                                When to use colours (auto honours NO_COLOR and CLICOLOR_FORCE)
+                                When to use colours; auto = terminal (not --output), honours
+                                NO_COLOR, CLICOLOR_FORCE and TERM=dumb
       --charset <auto|utf8|ascii>
                                 Output character set; auto reads LC_ALL, LC_CTYPE, LANG
       --output <FILE>           Write the report to FILE atomically instead of stdout
@@ -37,7 +38,7 @@ Config search (first found wins): --config, $MOTD_RS_CONFIG,
 $XDG_CONFIG_HOME/motd-rs/config.toml (not for root), /etc/motd-rs/config.toml.
 --width, --icons, --color and --charset win over the config file.
 
-This is an early development version: only the host line is shown.
+This is an early development version: the output format can still change.
 ";
 
 /// What the program was asked to do.

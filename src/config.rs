@@ -25,7 +25,7 @@ pub const DEFAULT_CONFIG: &str = r#"# motd-rs configuration. Every key is option
 width    = "auto"    # "auto" (terminal width, 100 when not a terminal) or a number >= 20
 max_rows = 8         # rows per column; the rest is summarised as "+N more"
 icons    = "ascii"   # "ascii" | "nerd" (Nerd Font glyphs, same layout)
-color    = "auto"    # "auto" | "always" | "never" (NO_COLOR and CLICOLOR_FORCE are honoured)
+color    = "auto"    # "auto" (terminal only; NO_COLOR, CLICOLOR_FORCE, TERM=dumb honoured) | "always" | "never"
 charset  = "auto"    # "auto" (from LC_ALL / LC_CTYPE / LANG) | "utf8" | "ascii"
 header   = ["host", "net", "users", "load", "temp", "pressure", "alerts"]
 columns  = ["disks", "memory", "services"]
@@ -173,7 +173,8 @@ pub enum Icons {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ColorMode {
-    /// Colour when stdout is a terminal (`NO_COLOR` / `CLICOLOR_FORCE` honoured).
+    /// Colour when stdout is a terminal and not `--output` (`NO_COLOR`,
+    /// `CLICOLOR_FORCE` and `TERM=dumb` honoured).
     Auto,
     /// Always colour.
     Always,

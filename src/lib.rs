@@ -133,9 +133,13 @@ pub fn run(options: &Options) -> Result<String, Error> {
         header: &display.header,
         columns: &display.columns,
         glyphs: render::Glyphs::new(display.icons, charset),
-        // `auto` (terminal detection, `NO_COLOR`, `CLICOLOR_FORCE`) is not
-        // resolved yet: it stays off, the safe side for files and pipes.
-        palette: render::Palette::new(display.color == config::ColorMode::Always),
+        // A file written with `--output` is not the terminal running the
+        // command, even when stdout is one.
+        palette: render::Palette::resolve(
+            display.color,
+            |name| std::env::var_os(name),
+            options.output.is_none() && ctx.sys.stdout_is_terminal(),
+        ),
         charset,
     };
     Ok(render::text(&report, &options))

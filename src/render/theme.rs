@@ -6,7 +6,9 @@
 //! titles have no icon; `nerd` mode only swaps these prefixes, so bars,
 //! columns and numbers never move.
 
-use crate::config::Icons;
+use std::ffi::OsString;
+
+use crate::config::{ColorMode, Icons};
 use crate::model::Status;
 
 use super::OutputCharset;
@@ -137,6 +139,33 @@ impl Palette {
         Self { enabled }
     }
 
+    /// Resolves the `color` setting. `auto` follows, in this order:
+    /// `NO_COLOR` set and not empty → off (<https://no-color.org>);
+    /// `CLICOLOR_FORCE` set, not empty and not `0` → on, even into a pipe or
+    /// a file (<https://bixense.com/clicolors>); `TERM=dumb` → off (the
+    /// terminal shows escapes as text); else on only when `to_terminal`.
+    /// `always` and `never` ignore the environment: an explicit choice wins.
+    ///
+    /// `var` reads an environment variable (a parameter so tests do not
+    /// touch the process environment).
+    #[must_use]
+    pub fn resolve(
+        mode: ColorMode,
+        var: impl Fn(&str) -> Option<OsString>,
+        to_terminal: bool,
+    ) -> Self {
+        let set = |name: &str| var(name).filter(|value| !value.is_empty());
+        let enabled = match mode {
+            ColorMode::Always => true,
+            ColorMode::Never => false,
+            ColorMode::Auto if set("NO_COLOR").is_some() => false,
+            ColorMode::Auto if set("CLICOLOR_FORCE").is_some_and(|value| value != "0") => true,
+            ColorMode::Auto if set("TERM").is_some_and(|value| value == "dumb") => false,
+            ColorMode::Auto => to_terminal,
+        };
+        Self::new(enabled)
+    }
+
     /// Whether escapes are written.
     #[must_use]
     pub const fn is_enabled(self) -> bool {
@@ -222,6 +251,59 @@ mod tests {
         for icon in Icon::ALL {
             assert_eq!(fallback.prefix(icon), ASCII.prefix(icon));
         }
+    }
+
+    /// A fake environment from `NAME=value` pairs.
+    fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<OsString> {
+        let pairs: Vec<(String, OsString)> = pairs
+            .iter()
+            .map(|&(name, value)| (name.to_owned(), value.into()))
+            .collect();
+        move |name| {
+            pairs
+                .iter()
+                .find(|(key, _)| key == name)
+                .map(|(_, value)| value.clone())
+        }
+    }
+
+    fn auto(pairs: &[(&str, &str)], to_terminal: bool) -> bool {
+        Palette::resolve(ColorMode::Auto, env(pairs), to_terminal).is_enabled()
+    }
+
+    #[test]
+    fn auto_follows_the_terminal() {
+        assert!(auto(&[], true));
+        assert!(!auto(&[], false));
+        assert!(auto(&[("TERM", "xterm-256color")], true));
+    }
+
+    #[test]
+    fn no_color_wins_over_terminal_and_force() {
+        assert!(!auto(&[("NO_COLOR", "1")], true));
+        assert!(!auto(&[("NO_COLOR", "1"), ("CLICOLOR_FORCE", "1")], true));
+        // Empty means unset.
+        assert!(auto(&[("NO_COLOR", "")], true));
+    }
+
+    #[test]
+    fn clicolor_force_colours_a_pipe() {
+        assert!(auto(&[("CLICOLOR_FORCE", "1")], false));
+        assert!(auto(&[("CLICOLOR_FORCE", "1"), ("TERM", "dumb")], false));
+        assert!(!auto(&[("CLICOLOR_FORCE", "0")], false));
+        assert!(!auto(&[("CLICOLOR_FORCE", "")], false));
+    }
+
+    #[test]
+    fn dumb_terminal_gets_no_colour() {
+        assert!(!auto(&[("TERM", "dumb")], true));
+    }
+
+    #[test]
+    fn explicit_mode_ignores_the_environment() {
+        let all = [("NO_COLOR", "1"), ("CLICOLOR_FORCE", "1"), ("TERM", "dumb")];
+        assert!(Palette::resolve(ColorMode::Always, env(&all), false).is_enabled());
+        assert!(!Palette::resolve(ColorMode::Never, env(&all), true).is_enabled());
     }
 
     #[test]

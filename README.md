@@ -7,8 +7,8 @@ the day.
 > kernel, architecture, uptime, date), the default-route interface with its
 > IPv4 and IPv6 addresses, logged-in users, the process count and load,
 > memory (RAM, swap, cache, buffers), disk usage, watched ports and watched
-> services (systemd units, or processes by name) on plain lines. The column
-> layout is coming.
+> services (systemd units, or processes by name), laid out in up to three
+> columns. The output format can still change.
 
 ## Goals
 
