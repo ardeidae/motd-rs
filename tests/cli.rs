@@ -2,6 +2,12 @@
 
 use std::process::{Command, Output};
 
+#[cfg(test)]
+#[path = "../src/render/json_check.rs"]
+mod json_check;
+
+use json_check::Json;
+
 const BIN: &str = env!("CARGO_BIN_EXE_motd-rs");
 
 fn run(args: &[&str]) -> Output {
@@ -438,4 +444,138 @@ fn auto_colour_follows_terminal_and_environment() {
     assert!(out.status.success());
     assert!(!std::fs::read(&target).unwrap().contains(&0x1b));
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Runs with `--format json` plus `args` and parses the document.
+fn run_json(args: &[&str]) -> Json {
+    let out = run(&[&["--format", "json"], args].concat());
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(String::from_utf8_lossy(&out.stderr), "");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        text.ends_with("}\n") && text.matches('\n').count() == 1,
+        "{text}"
+    );
+    json_check::parse(&text).unwrap()
+}
+
+/// The document without its timings, which change from run to run.
+fn without_timings(doc: &Json) -> Vec<(&str, &Json)> {
+    let Json::Object(members) = doc else {
+        panic!("not an object");
+    };
+    members
+        .iter()
+        .filter(|(key, _)| key != "meta")
+        .map(|(key, value)| (key.as_str(), value))
+        .chain([("config_error", doc.get("meta").get("config_error"))])
+        .collect()
+}
+
+#[test]
+fn json_output_of_captured_machines() {
+    for (name, status) in [
+        ("minimal", "unknown"),
+        ("container", "warn"),
+        ("rpi4-ubuntu", "ok"),
+        ("rpi5", "crit"),
+    ] {
+        let doc = run_json(&["--sysroot", &fixture(name)]);
+        assert_eq!(doc.get("schema_version").u64(), 1, "{name}");
+        assert_eq!(doc.get("status").str(), status, "{name}");
+        assert_eq!(
+            doc.get("sections").keys(),
+            [
+                "load", "memory", "disks", "net", "users", "ports", "services"
+            ],
+            "{name}: every section, whatever the display columns"
+        );
+        let timings = doc.get("meta").get("timings").items();
+        assert_eq!(timings.len(), 7, "{name}");
+    }
+
+    let doc = run_json(&["--sysroot", &fixture("rpi4-ubuntu")]);
+    assert_eq!(doc.get("host").get("hostname").str(), "rpi4-ubuntu");
+    assert_eq!(doc.get("host").get("uptime_secs").u64(), 13_715_221);
+    let root = &doc.get("sections").get("disks").get("items").items()[0];
+    assert_eq!(root.get("label").str(), "/");
+    assert_eq!(root.get("type").str(), "usage");
+    assert_eq!(root.get("used").u64(), 50_833_563_648, "raw bytes");
+    assert_eq!(root.get("percent").u64(), 23, "the text output's number");
+    let load = &doc.get("sections").get("load").get("items").items()[0];
+    let averages: Vec<&str> = load.get("load").items().iter().map(Json::num).collect();
+    assert_eq!(averages, ["1.56", "2.67", "3.05"]);
+
+    let minimal = run_json(&["--sysroot", &fixture("minimal")]);
+    let memory = minimal.get("sections").get("memory");
+    assert_eq!(memory.get("status").str(), "unknown");
+    assert_eq!(memory.get("error").str(), "unreadable");
+    assert_eq!(memory.get("items").items(), &[]);
+}
+
+#[test]
+fn display_options_do_not_change_json() {
+    let root = fixture("rpi4-ubuntu");
+    let plain = run_json(&["--sysroot", &root]);
+    let styled = run_json(&[
+        "--sysroot",
+        &root,
+        "--width",
+        "20",
+        "--icons",
+        "nerd",
+        "--color",
+        "always",
+        "--charset",
+        "ascii",
+    ]);
+    assert_eq!(without_timings(&plain), without_timings(&styled));
+    let forced = run_env(
+        &["--sysroot", &root, "--format", "json"],
+        &[("CLICOLOR_FORCE", "1")],
+    );
+    assert!(!String::from_utf8(forced.stdout).unwrap().contains('\x1b'));
+}
+
+#[test]
+fn json_carries_the_config_error() {
+    let dir = scratch("json-broken");
+    let bad = dir.join("bad.toml");
+    std::fs::write(&bad, "this is not toml").unwrap();
+    let doc = run_json(&[
+        "--sysroot",
+        &fixture("minimal"),
+        "--config",
+        bad.to_str().unwrap(),
+    ]);
+    let good = run_json(&["--sysroot", &fixture("minimal")]);
+    std::fs::remove_dir_all(&dir).unwrap();
+    let error = doc.get("meta").get("config_error").str();
+    assert!(error.contains("bad.toml"), "{error}");
+    assert_eq!(good.get("meta").get("config_error"), &Json::Null);
+}
+
+#[test]
+fn json_to_an_output_file() {
+    let dir = scratch("json-output");
+    let target = dir.join("motd.json");
+    let out = run(&[
+        "--sysroot",
+        &fixture("container"),
+        "--format",
+        "json",
+        "--output",
+        target.to_str().unwrap(),
+    ]);
+    assert!(out.status.success());
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "");
+    let doc = json_check::parse(&std::fs::read_to_string(&target).unwrap()).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(doc.get("host").get("hostname").str(), "container");
+}
+
+#[test]
+fn real_machine_json_is_valid() {
+    let doc = run_json(&[]);
+    assert_eq!(doc.get("schema_version").u64(), 1);
 }

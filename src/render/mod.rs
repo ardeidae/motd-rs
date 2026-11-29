@@ -1,10 +1,14 @@
-//! Rendering: pure functions from collected facts to text.
+//! Rendering: pure functions from collected facts to text or JSON.
 
+mod json;
+#[cfg(test)]
+pub(crate) mod json_check;
 mod sanitize;
 mod text;
 mod theme;
 mod widgets;
 
+pub use json::{SCHEMA_VERSION, render as json};
 pub use sanitize::{OutputCharset, sanitize};
 pub use text::{TextOptions, render as text};
 pub use theme::{Glyphs, Icon, Palette};

@@ -27,6 +27,8 @@ Options:
                                 NO_COLOR, CLICOLOR_FORCE and TERM=dumb
       --charset <auto|utf8|ascii>
                                 Output character set; auto reads LC_ALL, LC_CTYPE, LANG
+      --format <text|json>      Output format; json = the whole report for scripts (raw bytes
+                                and seconds; width, icons, colour and charset do not apply)
       --output <FILE>           Write the report to FILE atomically instead of stdout
       --deadline <MS>           Give up on slow sections after MS milliseconds (1-10000, default 250)
       --check-config            Check the config file, print the error if any, exit 1 on error
@@ -56,6 +58,16 @@ pub enum Command {
     Version,
 }
 
+/// What a run prints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Format {
+    /// The compact dashboard.
+    #[default]
+    Text,
+    /// The whole report as JSON, for scripts.
+    Json,
+}
+
 /// Options for a normal run.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Options {
@@ -65,6 +77,8 @@ pub struct Options {
     pub config: Option<PathBuf>,
     /// Display settings given on the command line.
     pub display: DisplayOverrides,
+    /// `--format`.
+    pub format: Format,
     /// `--output <file>`: written atomically instead of stdout.
     pub output: Option<PathBuf>,
     /// `--deadline`: how long the collectors get.
@@ -77,6 +91,7 @@ impl Default for Options {
             sysroot: Sysroot::default(),
             config: None,
             display: DisplayOverrides::default(),
+            format: Format::Text,
             output: None,
             deadline: DEFAULT_DEADLINE,
         }
@@ -183,6 +198,14 @@ where
             }
             ("--output", inline_value) => {
                 options.output = Some(PathBuf::from(value("--output", inline_value, &mut args)?));
+            }
+            ("--format", inline_value) => {
+                let raw = value("--format", inline_value, &mut args)?;
+                options.format = match raw.as_str() {
+                    "text" => Format::Text,
+                    "json" => Format::Json,
+                    _ => return Err(invalid("--format", raw, "text or json")),
+                };
             }
             ("--width", inline_value) => {
                 let raw = value("--width", inline_value, &mut args)?;
@@ -512,6 +535,41 @@ mod tests {
                 "{raw}"
             );
         }
+    }
+
+    #[test]
+    fn format_option() {
+        assert_eq!(Options::default().format, Format::Text);
+        for (args, format) in [
+            (&["--format", "json"][..], Format::Json),
+            (&["--format=text"], Format::Text),
+            (&["--format=text", "--format", "json"], Format::Json),
+        ] {
+            assert_eq!(
+                parse_strs(args),
+                Ok(Command::Run(Options {
+                    format,
+                    ..Options::default()
+                })),
+                "{args:?}"
+            );
+        }
+        for bad in ["JSON", "yaml", "text,json"] {
+            assert!(
+                matches!(
+                    parse_strs(&["--format", bad]),
+                    Err(CliError::InvalidValue {
+                        flag: "--format",
+                        ..
+                    })
+                ),
+                "{bad}"
+            );
+        }
+        assert_eq!(
+            parse_strs(&["--format"]),
+            Err(CliError::MissingValue("--format"))
+        );
     }
 
     #[test]

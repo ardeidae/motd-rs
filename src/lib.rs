@@ -2,7 +2,7 @@
 //! message of the day.
 //!
 //! Layers: `collect` (I/O, raw facts) → `model` (pure data) → `render`
-//! (pure, [`model::Report`] → text).
+//! (pure, [`model::Report`] → text or JSON).
 //! All file access goes through [`sysroot::Sysroot`] and every syscall through
 //! [`sys::Sys`], so the whole pipeline can run against a fake root filesystem
 //! (plus its `fake.toml`) in tests.
@@ -85,7 +85,8 @@ fn load_config(options: &Options, sys: &dyn sys::Sys) -> config::Loaded {
     ))
 }
 
-/// Collects everything and renders the report as text.
+/// Collects everything and renders the report as text, or as JSON with
+/// `--format json`.
 ///
 /// A broken config file does not stop the run: the defaults are used and the
 /// report carries the error.
@@ -124,6 +125,9 @@ pub fn run(options: &Options) -> Result<String, Error> {
             config_error: loaded.error.map(|err| err.to_string()),
         },
     };
+    if options.format == cli::Format::Json {
+        return Ok(render::json(&report));
+    }
     let charset =
         render::OutputCharset::resolve(config.display.charset, |name| std::env::var_os(name));
     let display = &config.display;

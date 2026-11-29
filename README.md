@@ -8,7 +8,9 @@ the day.
 > IPv4 and IPv6 addresses, logged-in users, the process count and load,
 > memory (RAM, swap, cache, buffers), disk usage, watched ports and watched
 > services (systemd units, or processes by name), laid out in up to three
-> columns. The output format can still change.
+> columns. `motd-rs --format json` prints the whole report as JSON for
+> scripts (raw bytes and seconds, a `schema_version` key). The output format
+> can still change.
 
 ## Goals
 
