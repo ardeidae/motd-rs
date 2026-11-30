@@ -257,6 +257,8 @@ if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
             d = $0
             for (i = 1; i <= 4; i++) sub(/^[ \t]*[^ \t]+/, "", d)
             sub(/^[ \t]+/, "", d)
+            # systemd 239 pads the last column with spaces even with --plain.
+            sub(/[ \t]+$/, "", d)
             printf "\n[[systemd.units]]\nname = %s\ndescription = %s\n", esc($1), esc(d)
             printf "load_state = %s\nactive_state = %s\nsub_state = %s\n", esc($2), esc($3), esc($4)
         }' >>"$fake"
@@ -287,7 +289,9 @@ fi
 host=$(cat /proc/sys/kernel/hostname)
 # The distro's ID (`ubuntu`, `debian`) is also the default user or hostname
 # of some images. It identifies nobody, and replacing it would rename units
-# such as ubuntu-advantage.service, so it is never replaced.
+# such as ubuntu-advantage.service, so it is never replaced. The same goes for
+# a user literally named `user` (a common VM default): the word is also the
+# logind session class and part of /run/user/<uid> and user@.service.
 osid=$(awk -F= '$1 == "ID" { gsub(/"/, "", $2); print $2; exit }' /etc/os-release /usr/lib/os-release 2>/dev/null || true)
 {
     printf 'host\t%s\n' "$host"
@@ -430,7 +434,7 @@ BEGIN {
     # Word replacements: hostname first, then users in order of appearance.
     while ((getline line < (root "/../words")) > 0) {
         split(line, w, "\t")
-        if (w[2] == "" || w[2] == "root" || w[2] == osid || (w[2] in seenword)) continue
+        if (w[2] == "" || w[2] == "root" || w[2] == "user" || w[2] == osid || (w[2] in seenword)) continue
         seenword[w[2]] = 1
         nwords++
         wold[nwords] = w[2]
