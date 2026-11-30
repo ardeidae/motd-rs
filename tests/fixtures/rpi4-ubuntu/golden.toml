@@ -1,0 +1,17 @@
+# Config for the extra "-watch" golden files of this machine: the default
+# config watches no service and no port, so the SERVICES/PORTS column would
+# never be shown. Covers running, exited, inactive and missing units, a
+# process, a long label, a listening and a closed port, and the "+N more"
+# row (9 rows for the default max_rows of 8).
+
+[services]
+watch = [
+  "ssh",
+  "apparmor",
+  "systemd-machine-id-commit",
+  "nginx",
+  "process:containerd",
+]
+
+[ports]
+watch = ["22/tcp", "80/tcp", "53/udp", "6443/tcp"]

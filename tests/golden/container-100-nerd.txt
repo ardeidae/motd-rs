@@ -1,0 +1,6 @@
+container  Debian GNU/Linux 11 (bullseye)  6.8.0-149-generic x86_64  up 18h24m  Wed 25 Nov 12:35 UTC
+ eth0 192.0.2.5   1   5.60 4.84 4.08 /20
+ DISKS                    MEMORY
+/ [########--]  81%  20G  ram  [#####-----]  54%   12G/23G
+                          swap [##--------]  18%  6.9G/40G
+                          cache 9.3G  buffers 1.8G

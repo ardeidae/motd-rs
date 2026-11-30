@@ -1,0 +1,6 @@
+rpi4-ubuntu  Ubuntu 24.04.4 LTS  6.8.0-1057-raspi aarch64  up 158d 17h47m                                               Wed 25 Nov 14:01 CET
+net eth0 192.0.2.1  users 1 (2 sessions)  procs 98  load 1.56 2.67 3.05 /4
+DISKS                                  MEMORY
+/              [##--------]  23% 211G  ram  [#####-----]  55% 4.2G/7.6G
+/boot/firmware [####------]  38% 504M  swap none
+                                       cache 3.1G  buffers 244M

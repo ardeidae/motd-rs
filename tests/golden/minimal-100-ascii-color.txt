@@ -1,0 +1,4 @@
+raspberrypi  Debian GNU/Linux 13 (trixie)  6.12.20-v8+ aarch64  up 19d 0h06m
+net [90m?[0m  procs 0  load [90m?[0m
+[90mDISKS[0m         [90mMEMORY[0m
+[90m?[0m unreadable  [90m?[0m unreadable

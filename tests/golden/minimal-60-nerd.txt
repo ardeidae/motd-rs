@@ -1,0 +1,7 @@
+raspberrypi  Debian GNU/Linux 13 (trixie)
+6.12.20-v8+ aarch64  up 19d 0h06m
+ ?   0   ?
+ DISKS
+? unreadable
+ MEMORY
+? unreadable
