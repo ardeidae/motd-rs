@@ -14,6 +14,8 @@
 //! `Options`, so neither the developer's locale, terminal nor config file
 //! can leak in.
 
+use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -290,4 +292,220 @@ fn nerd_mode_keeps_the_ascii_grid() {
             );
         }
     }
+}
+
+/// The README screenshots: a captured machine rendered in colour, turned
+/// into SVG terminals, with Nerd Font icons and in plain ASCII. They are
+/// golden files like the others, so a change to the output also shows up
+/// (and is reviewed) in the pictures, and they can never fall behind:
+/// `UPDATE_GOLDEN=1` rewrites them with the rest.
+#[test]
+fn readme_screenshots() {
+    const MACHINE: &str = "rpi4-ubuntu";
+    let case = Case {
+        machine: MACHINE.to_owned(),
+        // Watched services and ports: the default config shows neither.
+        config: manifest_dir()
+            .join("tests/fixtures")
+            .join(MACHINE)
+            .join("golden.toml"),
+        suffix: "-watch",
+    };
+    let glyphs = glyph_outlines();
+    let update = std::env::var_os("UPDATE_GOLDEN").is_some_and(|value| !value.is_empty());
+    for (icons, name) in [
+        (Icons::Nerd, "screenshot.svg"),
+        (Icons::Ascii, "screenshot-ascii.svg"),
+    ] {
+        let svg = terminal_svg(&render(&case, SCREENSHOT_WIDTH, icons, true), &glyphs);
+        let path = manifest_dir().join(".github").join(name);
+        if update {
+            std::fs::write(&path, svg).unwrap();
+        } else {
+            assert!(
+                std::fs::read_to_string(&path).ok().as_deref() == Some(svg.as_str()),
+                "{} differs: rerun with UPDATE_GOLDEN=1 cargo test --test golden, \
+                 then review the diff",
+                path.display()
+            );
+        }
+    }
+}
+
+/// Wide enough for three columns without truncating the labels.
+const SCREENSHOT_WIDTH: u16 = 120;
+const FONT_SIZE: f64 = 14.0;
+/// Advance of one cell: 0.6 em is the width of most monospace fonts.
+const CELL: f64 = FONT_SIZE * 0.6;
+const LINE: f64 = FONT_SIZE * 1.45;
+const PAD: f64 = 16.0;
+/// Largest height of an icon: about the capitals, as in a terminal.
+const ICON_SIZE: f64 = FONT_SIZE * 0.8;
+/// Largest width of an icon, in cells: it may spill a little into the space
+/// after it, as Nerd Font glyphs do, but must leave a visible gap.
+const ICON_CELLS: f64 = 1.35;
+const BACKGROUND: &str = "#1d1f21";
+const FOREGROUND: &str = "#d0d0d0";
+const GLYPHS_FILE: &str = "tests/screenshot-glyphs.txt";
+
+/// One style of the SGR codes the theme emits. Any other code fails the
+/// test: a new style must get its colour here first.
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Style {
+    colour: Option<&'static str>,
+    dim: bool,
+}
+
+impl Style {
+    fn apply(&mut self, code: &str) {
+        match code {
+            "0" => *self = Self::default(),
+            "2" => self.dim = true,
+            "31" => self.colour = Some("#f15b5b"),
+            "32" => self.colour = Some("#5fd87a"),
+            "33" => self.colour = Some("#f0c94a"),
+            "90" => self.colour = Some("#8a8a8a"),
+            _ => panic!("SGR code {code:?} has no screenshot colour"),
+        }
+    }
+
+    /// The SVG attributes of the style.
+    fn attributes(self) -> String {
+        let fill = self
+            .colour
+            .map(|colour| format!(" fill=\"{colour}\""))
+            .unwrap_or_default();
+        let dim = if self.dim { " opacity=\"0.55\"" } else { "" };
+        fill + dim
+    }
+}
+
+/// A Nerd Font icon as a vector outline: the viewer of the README may have
+/// no Nerd Font, so the icons cannot be drawn as text.
+struct Glyph {
+    /// Bounding box `x0 y0 x1 y1`, on a 1000-unit em, y down.
+    bounds: [f64; 4],
+    path: String,
+}
+
+fn glyph_outlines() -> HashMap<char, Glyph> {
+    std::fs::read_to_string(manifest_dir().join(GLYPHS_FILE))
+        .unwrap()
+        .lines()
+        .filter(|line| !line.starts_with('#') && !line.trim().is_empty())
+        .map(|line| {
+            let mut fields = line.splitn(6, ' ');
+            let code = u32::from_str_radix(fields.next().unwrap(), 16).unwrap();
+            let mut bounds = [0.0; 4];
+            for bound in &mut bounds {
+                *bound = fields.next().unwrap().parse().unwrap();
+            }
+            let path = fields.next().unwrap().to_owned();
+            (char::from_u32(code).unwrap(), Glyph { bounds, path })
+        })
+        .collect()
+}
+
+/// Coloured terminal text → SVG. Each word is placed at its own column, so
+/// the grid stays aligned even when the viewer's monospace font is not
+/// exactly 0.6 em wide; spaces are not drawn at all. Icons (Private Use
+/// Area) are drawn from their outline, at the start of their two cells (the
+/// glyph and the space that always follows it).
+fn terminal_svg(text: &str, glyphs: &HashMap<char, Glyph>) -> String {
+    let mut words: Vec<(usize, usize, Style, String)> = Vec::new();
+    let mut icons: Vec<(usize, usize, Style, char)> = Vec::new();
+    let mut style = Style::default();
+    let mut columns = 0;
+    for (row, line) in text.lines().enumerate() {
+        let mut column = 0;
+        let mut chars = line.chars();
+        while let Some(c) = chars.next() {
+            if c == '\x1b' {
+                assert_eq!(chars.next(), Some('['), "not an SGR escape");
+                let code: String = chars.by_ref().take_while(|&c| c != 'm').collect();
+                code.split(';').for_each(|part| style.apply(part));
+                continue;
+            }
+            if ('\u{e000}'..='\u{f8ff}').contains(&c) {
+                icons.push((row, column, style, c));
+            } else if c != ' ' {
+                // Continue the previous word if it ends just here in the same
+                // style, otherwise start a new one.
+                match words.last_mut() {
+                    Some((r, start, s, word))
+                        if *r == row && *s == style && *start + word_len(word) == column =>
+                    {
+                        word.push(c);
+                    }
+                    _ => words.push((row, column, style, c.to_string())),
+                }
+            }
+            column += 1;
+        }
+        columns = columns.max(column);
+    }
+    let rows = text.lines().count();
+    let width = 2.0 * PAD + to_f64(columns) * CELL;
+    let height = 2.0 * PAD + to_f64(rows) * LINE;
+    let mut svg = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width:.0}\" height=\"{height:.0}\" \
+         viewBox=\"0 0 {width:.0} {height:.0}\">\n\
+         <rect width=\"100%\" height=\"100%\" rx=\"8\" fill=\"{BACKGROUND}\"/>\n\
+         <g font-family=\"ui-monospace, SFMono-Regular, 'DejaVu Sans Mono', Menlo, Consolas, monospace\" \
+         font-size=\"{FONT_SIZE}\" fill=\"{FOREGROUND}\">\n"
+    );
+    for (row, column, style, word) in words {
+        let x = PAD + to_f64(column) * CELL;
+        writeln!(
+            svg,
+            "<text x=\"{x:.1}\" y=\"{:.1}\"{}>{}</text>",
+            baseline(row),
+            style.attributes(),
+            xml_escape(&word)
+        )
+        .unwrap();
+    }
+    for (row, column, style, icon) in icons {
+        let Some(glyph) = glyphs.get(&icon) else {
+            panic!(
+                "no outline for U+{:04X} in {GLYPHS_FILE}: add it (see the file header)",
+                u32::from(icon)
+            );
+        };
+        let [x0, y0, x1, y1] = glyph.bounds;
+        let scale = (ICON_SIZE / (y1 - y0)).min(ICON_CELLS * CELL / (x1 - x0));
+        // Centred on the icon's own width from the start of its cell, and on
+        // the middle of the lowercase letters.
+        let cx = PAD + (to_f64(column) + ICON_CELLS / 2.0) * CELL;
+        let cy = baseline(row) - FONT_SIZE * 0.3;
+        let tx = cx - scale * (x0 + x1) / 2.0;
+        let ty = cy - scale * (y0 + y1) / 2.0;
+        writeln!(
+            svg,
+            "<path transform=\"translate({tx:.2} {ty:.2}) scale({scale:.5})\"{} d=\"{}\"/>",
+            style.attributes(),
+            glyph.path
+        )
+        .unwrap();
+    }
+    svg.push_str("</g>\n</svg>\n");
+    svg
+}
+
+fn baseline(row: usize) -> f64 {
+    PAD + (to_f64(row) + 0.75) * LINE
+}
+
+fn to_f64(n: usize) -> f64 {
+    f64::from(u32::try_from(n).unwrap())
+}
+
+fn word_len(word: &str) -> usize {
+    word.chars().count()
+}
+
+fn xml_escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }

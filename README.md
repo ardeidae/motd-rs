@@ -1,33 +1,195 @@
 # motd-rs
 
+[![CI](https://github.com/ardeidae/motd-rs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ardeidae/motd-rs/actions/workflows/ci.yml?query=branch%3Amain)
+[![coverage](https://raw.githubusercontent.com/ardeidae/motd-rs/badges/coverage.svg)](https://github.com/ardeidae/motd-rs/actions/workflows/ci.yml?query=branch%3Amain)
+[![binary size](https://raw.githubusercontent.com/ardeidae/motd-rs/badges/binary-size.svg)](https://github.com/ardeidae/motd-rs/actions/workflows/ci.yml?query=branch%3Amain)
+
 A fast, compact, read-only system status dashboard for the Linux message of
 the day.
 
-> **Status: early development.** It prints the host line (hostname, OS,
-> kernel, architecture, uptime, date), the default-route interface with its
-> IPv4 and IPv6 addresses, logged-in users, the process count and load,
-> memory (RAM, swap, cache, buffers), disk usage (and inodes, in the alert
-> line when nearly exhausted), watched ports and watched
-> services (systemd units, or processes by name), laid out in up to three
-> columns. `motd-rs --format json` prints the whole report as JSON for
-> scripts (raw bytes and seconds, a `schema_version` key). The output format
-> can still change.
+![motd-rs output: host line, network, load, an alert line, then disks, memory and watched services side by side](.github/screenshot.svg)
+
+<sub>A captured Raspberry Pi 4 (anonymised), rendered by the test suite at 120 columns with `--icons nerd`.</sub>
+
+<details>
+<summary>The same machine with the default ASCII icons, for terminals without a Nerd Font</summary>
+
+![motd-rs output in ASCII mode: the icons are replaced by words and the alert marker by !!](.github/screenshot-ascii.svg)
+
+</details>
+
+> **Status: early development.** The output format and the configuration
+> keys can still change.
+
+## What it shows
+
+| Line | Content |
+|---|---|
+| Host | hostname, OS, kernel, architecture, uptime, local date |
+| Activity | default-route interface and its addresses, logged-in users and sessions, process count, load average (1, 5, 15 min) per online CPU |
+| Alerts | shown only when something is wrong: every **critical** row of the columns below, each after a `!!` marker (a warning sign with Nerd Font icons), so it is seen even when its column is cut or folded. A disk, an inode table, RAM or swap over its critical threshold, a watched service stopped or failed, a watched port closed; also a rejected config file |
+| Disks | one row per real filesystem: usage bar, percentage, size |
+| Memory | RAM (from `MemAvailable`, so the cache does not count as used), swap (`none` when there is none), cache, buffers |
+| Services | the systemd units, processes and listening ports you ask it to watch |
+
+Colour carries the status: **green** fine, **yellow** warning, **red**
+critical, **grey** `?` unknown. Every section is collected on its own: one
+that fails or is too slow shows `?`, and the rest is printed as usual.
+Empty sections and lines are hidden.
 
 ## Goals
 
 - **Fast**: a few milliseconds, no subprocesses. It reads `/proc`, `/sys` and systemd over D-Bus.
-- **Light**: a single static binary with very few dependencies.
+- **Light**: a single static binary under 2 MiB, with very few dependencies.
 - **Compact**: about ten lines, no boxes, colour only where it matters.
-- **Clean in every terminal**: ASCII by default, Nerd Font icons as an option.
+- **Clean in every terminal**: ASCII by default, Nerd Font icons as an option, ASCII-only output under a non-UTF-8 locale.
 - **Never blocks a login**: a strict time limit, and every section can fail on its own without affecting the others.
-- **Wide support**: Debian, Ubuntu, Raspberry Pi OS, RHEL and its rebuilds (8+), Fedora.
+- **Read-only**: it changes nothing on the machine, and only asks systemd questions.
+- **Wide support**: Debian, Ubuntu, Raspberry Pi OS, RHEL and its rebuilds (8+), Fedora; x86_64, aarch64 and 32-bit ARM.
 
-## Install from source
+## Install
 
 ```sh
-cargo install motd-rs
-motd-rs
+cargo install motd-rs                                       # latest release
+cargo install --git https://github.com/ardeidae/motd-rs     # current development version
 ```
+
+Every CI run also builds static binaries (x86_64, aarch64, ARMv6 for every
+Raspberry Pi), downloadable from the run's artifacts. Release binaries and
+`.deb`/`.rpm` packages are planned.
+
+### Show it at login
+
+Until packaged scripts are available, a profile script is enough. It runs
+for interactive login shells, in your terminal, and respects `~/.hushlogin`:
+
+```sh
+# /etc/profile.d/motd-rs.sh
+case $- in
+  *i*) if [ ! -f "$HOME/.hushlogin" ] && command -v motd-rs >/dev/null; then motd-rs; fi ;;
+esac
+```
+
+## Usage
+
+<!-- begin: motd-rs --help -->
+```text
+motd-rs - compact system status for the Linux message of the day
+
+Usage: motd-rs [OPTIONS]
+
+Options:
+      --config <FILE>           Read this config file instead of searching for one
+      --width <auto|N>          Output width in columns (N >= 20); auto = terminal, 100 otherwise
+      --icons <ascii|nerd>      Icon set (nerd needs a Nerd Font)
+      --color <auto|always|never>
+                                When to use colours; auto = terminal (not --output), honours
+                                NO_COLOR, CLICOLOR_FORCE and TERM=dumb
+      --charset <auto|utf8|ascii>
+                                Output character set; auto reads LC_ALL, LC_CTYPE, LANG
+      --format <text|json>      Output format; json = the whole report for scripts (raw bytes
+                                and seconds; width, icons, colour and charset do not apply)
+      --output <FILE>           Write the report to FILE atomically instead of stdout
+      --deadline <MS>           Give up on slow sections after MS milliseconds (1-10000, default 250)
+      --check-config            Check the config file, print the error if any, exit 1 on error
+      --print-default-config    Print the default config file, with comments
+  -h, --help                    Print this help
+  -V, --version                 Print the version
+
+Config search (first found wins): --config, $MOTD_RS_CONFIG,
+$XDG_CONFIG_HOME/motd-rs/config.toml (not for root), /etc/motd-rs/config.toml.
+--width, --icons, --color and --charset win over the config file.
+
+This is an early development version: the output format can still change.
+```
+<!-- end: motd-rs --help -->
+
+### JSON for scripts
+
+`--format json` prints the whole report: raw bytes and seconds rather than
+formatted sizes, a status per item and per section, and a `schema_version`
+key.
+
+```sh
+motd-rs --format json | jq '.sections.memory.items[] | select(.label == "ram") | .percent'
+```
+
+## Configuration
+
+Every key is optional. Print the defaults with `motd-rs --print-default-config`,
+save them to one of the paths in `--help`, keep what you change, and check
+the result with `motd-rs --check-config`. A broken config never blocks a
+login: the defaults are used and the error is shown in the alert line.
+
+<details>
+<summary>Default configuration</summary>
+
+<!-- begin: motd-rs --print-default-config -->
+```toml
+# motd-rs configuration. Every key is optional: a missing key keeps the
+# default shown here. Search order: --config <file>, $MOTD_RS_CONFIG,
+# $XDG_CONFIG_HOME/motd-rs/config.toml (not for root), /etc/motd-rs/config.toml.
+
+[display]
+width    = "auto"    # "auto" (terminal width, 100 when not a terminal) or a number >= 20
+max_rows = 8         # rows per column; the rest is summarised as "+N more"
+icons    = "ascii"   # "ascii" | "nerd" (Nerd Font glyphs, same layout)
+color    = "auto"    # "auto" (terminal only; NO_COLOR, CLICOLOR_FORCE, TERM=dumb honoured) | "always" | "never"
+charset  = "auto"    # "auto" (from LC_ALL / LC_CTYPE / LANG) | "utf8" | "ascii"
+header   = ["host", "net", "users", "load", "temp", "pressure", "alerts"]
+columns  = ["disks", "memory", "services"]
+
+# [warn, crit]. A value at or above warn is shown as a warning, at or above
+# crit as critical. 0 is valid (always at least a warning).
+[thresholds]
+disk        = [80, 90]      # % of space used
+inodes      = [80, 90]      # % of inodes used
+memory      = [80, 90]      # % used: (MemTotal - MemAvailable) / MemTotal
+swap        = [80, 90]      # % used. Idle pages are swapped out even with RAM to
+                            # spare, so a low share is normal: see pressure
+load        = [1.0, 2.0]    # load average per online CPU
+pressure    = [10, 25]      # PSI "some avg10", %
+temperature = [70, 85]      # degrees Celsius
+
+[disks]
+exclude         = ["/boot", "/boot/efi", "/snap/*"]   # mount points; globs: ? and * (* also matches /)
+include_network = false                               # NFS, CIFS, ... (statvfs can hang)
+
+[services]
+watch        = []      # systemd units ("sshd", ".service" implied) or "process:<name>"
+failed_units = true    # alert on any failed unit, watched or not
+
+[ports]
+watch = []             # "22/tcp", "22/tcp6", "53/udp", "53/udp6". Any local address counts;
+                       # "22/tcp" is also met by a dual-stack socket on "::" (it accepts IPv4),
+                       # unless net.ipv6.bindv6only = 1
+```
+<!-- end: motd-rs --print-default-config -->
+
+</details>
+
+## Requirements
+
+- Linux, kernel 4.18 or later (RHEL 8). Newer kernel interfaces are optional:
+  their section is hidden when they are missing.
+- systemd (239 or later) for the services section; without it, as in most
+  containers, the rest still works and processes can be watched by name.
+
+## Development
+
+```sh
+cargo test                                   # unit, end-to-end and golden-file tests
+UPDATE_GOLDEN=1 cargo test                   # rewrite the expected outputs, then review the git diff
+cargo fmt --all
+cargo clippy --all-targets -- -D warnings
+```
+
+The tests run against machines captured into `tests/fixtures/` (an
+anonymised copy of `/proc`, `/sys` and `/etc`, plus the answers of the
+syscalls and of systemd), so the output is checked at many widths, in colour
+and in ASCII, without depending on the machine running them. The screenshot
+above and the command outputs in this README are produced by the same tests:
+they fail when either is out of date.
 
 ## License
 

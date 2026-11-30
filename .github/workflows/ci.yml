@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master, develop, "rust/**", "feature/**"]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -87,6 +87,7 @@ jobs:
           bin=target/${{ matrix.target }}/release/motd-rs
           size=$(stat -c %s "$bin")
           echo "$bin: $size bytes (max $MAX_BINARY_BYTES)"
+          echo "\`${{ matrix.target }}\`: $size bytes (max $MAX_BINARY_BYTES)" >> "$GITHUB_STEP_SUMMARY"
           test "$size" -le "$MAX_BINARY_BYTES"
       - name: Smoke test (x86_64 only)
         if: matrix.target == 'x86_64-unknown-linux-musl'
@@ -95,3 +96,79 @@ jobs:
         with:
           name: motd-rs-${{ matrix.target }}
           path: target/${{ matrix.target }}/release/motd-rs
+
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: rustup component add llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: coverage
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Measure
+        run: |
+          cargo llvm-cov --locked --no-report -- --include-ignored
+          cargo llvm-cov report --json --summary-only --output-path coverage.json
+          cargo llvm-cov report --html
+          # Rounded in jq: printf would follow the locale (97,7 in French).
+          jq -r '.data[0].totals.lines.percent * 10 | round / 10' coverage.json > coverage-percent
+          {
+            echo "### Coverage: $(cat coverage-percent)% of lines"
+            echo '```'
+            cargo llvm-cov report --summary-only
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-percent
+          path: coverage-percent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: target/llvm-cov/html
+
+  # Badges for the README, drawn by scripts/badge.sh and force-pushed as a
+  # single commit to the orphan "badges" branch: no badge service, and main's
+  # history stays free of "update badge" commits.
+  badges:
+    # Only after a push to main: a pull request, maybe from a fork, never
+    # writes to the repository.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [coverage, musl]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: badges
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-percent
+      - uses: actions/download-artifact@v4
+        with:
+          name: motd-rs-x86_64-unknown-linux-musl
+          path: musl
+      - name: Draw
+        run: |
+          mkdir out
+          percent=$(cat coverage-percent)
+          colour=$(awk -v p="$percent" 'BEGIN { print (p >= 80 ? "green" : p >= 60 ? "yellow" : "red") }')
+          scripts/badge.sh coverage "$percent%" "$colour" > out/coverage.svg
+          size=$(stat -c %s musl/motd-rs)
+          mib=$(awk -v s="$size" 'BEGIN { printf "%.2f MiB", s / 1048576 }')
+          # Yellow from 90 % of the budget: the next feature may not fit.
+          colour=$(awk -v s="$size" -v m="$MAX_BINARY_BYTES" 'BEGIN { print (s * 10 > m * 9 ? "yellow" : "green") }')
+          scripts/badge.sh "binary size" "$mib" "$colour" > out/binary-size.svg
+      - name: Publish
+        working-directory: out
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init -q -b badges
+          git add .
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "Update badges for $GITHUB_SHA"
+          git push -q --force "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" badges
