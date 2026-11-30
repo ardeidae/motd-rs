@@ -1,0 +1,7 @@
+rhel8  AlmaLinux 8.10 (Cerulean Leopard)  4.18.0-553.el8_10.x86_64 x86_64  up 0m
+                                                                                Mon 30 Nov 08:33 EST
+ enp0s3 192.0.2.15   1   109   1.27 0.43 0.15 /4
+ DISKS                    MEMORY
+/ [##--------]  21%  26G  ram  [###-------]  26% 926M/3.6G
+                          swap [----------]   0%   0B/3.0G
+                          cache 682M  buffers 3.2M

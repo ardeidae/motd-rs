@@ -1,0 +1,1251 @@
+# Faked answers for this fixture (see src/fake.rs).
+# Captured with scripts/capture-fixture.sh on 2026-11-30.
+
+[sys]
+machine = "x86_64"
+now = 1796045618
+local_time = "Mon 30 Nov 08:33 EST"
+
+[[sys.interfaces]]
+name = "lo"
+addr = "127.0.0.1"
+prefix_len = 8
+up = true
+loopback = true
+
+[[sys.interfaces]]
+name = "enp0s3"
+addr = "192.0.2.15"
+prefix_len = 24
+up = true
+loopback = false
+
+[[sys.interfaces]]
+name = "virbr0"
+addr = "198.51.100.1"
+prefix_len = 24
+up = true
+loopback = false
+
+[sys.statvfs."/"]
+total_bytes = 27899465728
+free_bytes = 22111522816
+avail_bytes = 22111522816
+total_inodes = 13629440
+free_inodes = 13502924
+
+[sys.statvfs."/boot"]
+total_bytes = 1063256064
+free_bytes = 776916992
+avail_bytes = 776916992
+total_inodes = 524288
+free_inodes = 523978
+
+[sys.statvfs."/dev"]
+total_bytes = 1890426880
+free_bytes = 1890426880
+avail_bytes = 1890426880
+total_inodes = 461530
+free_inodes = 461146
+
+[sys.statvfs."/dev/shm"]
+total_bytes = 1921642496
+free_bytes = 1921642496
+avail_bytes = 1921642496
+total_inodes = 469151
+free_inodes = 469150
+
+[sys.statvfs."/run"]
+total_bytes = 1921642496
+free_bytes = 1911947264
+avail_bytes = 1911947264
+total_inodes = 469151
+free_inodes = 468378
+
+[sys.statvfs."/run/user/1000"]
+total_bytes = 384327680
+free_bytes = 384307200
+avail_bytes = 384307200
+total_inodes = 469151
+free_inodes = 469126
+
+[sys.statvfs."/run/user/1000/gvfs"]
+total_bytes = 0
+free_bytes = 0
+avail_bytes = 0
+total_inodes = 0
+free_inodes = 0
+
+[sys.statvfs."/sys/fs/cgroup"]
+total_bytes = 1921642496
+free_bytes = 1921642496
+avail_bytes = 1921642496
+total_inodes = 469151
+free_inodes = 469134
+
+[[systemd.units]]
+name = "accounts-daemon.service"
+description = "Accounts Service"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "alsa-restore.service"
+description = "Save/Restore Sound Card State"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "alsa-state.service"
+description = "Manage Sound Card State (restore and store)"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "apparmor.service"
+description = "apparmor.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "atd.service"
+description = "Job spooling tools"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "auditd.service"
+description = "Security Auditing Service"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "auth-rpcgss-module.service"
+description = "Kernel Module supporting RPCSEC_GSS"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "auto-cpufreq.service"
+description = "auto-cpufreq.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "avahi-daemon.service"
+description = "Avahi mDNS/DNS-SD Stack"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "blk-availability.service"
+description = "Availability of block devices"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "chronyd.service"
+description = "NTP client/server"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "cloud-init-local.service"
+description = "cloud-init-local.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "colord.service"
+description = "Manage, Install and Generate Color Profiles"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "cpupower.service"
+description = "Configure CPU power related settings"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "crond.service"
+description = "Command Scheduler"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "cups.service"
+description = "CUPS Scheduler"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "dbus.service"
+description = "D-Bus System Message Bus"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "dm-event.service"
+description = "Device-mapper event daemon"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "dnf-makecache.service"
+description = "dnf makecache"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "dracut-cmdline.service"
+description = "dracut cmdline hook"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "dracut-initqueue.service"
+description = "dracut initqueue hook"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "dracut-mount.service"
+description = "dracut mount hook"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "dracut-pre-mount.service"
+description = "dracut pre-mount hook"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "dracut-pre-pivot.service"
+description = "dracut pre-pivot and cleanup hook"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "dracut-pre-trigger.service"
+description = "dracut pre-trigger hook"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "dracut-pre-udev.service"
+description = "dracut pre-udev hook"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "dracut-shutdown-onfailure.service"
+description = "Service executing upon dracut-shutdown failure to perform cleanup"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "dracut-shutdown.service"
+description = "Restore /run/initramfs on shutdown"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "ebtables.service"
+description = "Ethernet Bridge Filtering tables"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "emergency.service"
+description = "Emergency Shell"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "fcoe.service"
+description = "fcoe.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "firewalld.service"
+description = "firewalld - dynamic firewall daemon"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "fwupd.service"
+description = "Firmware update daemon"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "gdm.service"
+description = "GNOME Display Manager"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "geoclue.service"
+description = "Location Lookup Service"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "getty@tty1.service"
+description = "Getty on tty1"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "gssproxy.service"
+description = "GSSAPI Proxy Daemon"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "import-state.service"
+description = "Import network configuration from initramfs"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "initrd-cleanup.service"
+description = "Cleaning Up and Shutting Down Daemons"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "initrd-parse-etc.service"
+description = "Reload Configuration from the Real Root"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "initrd-switch-root.service"
+description = "Switch Root"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "initrd-udevadm-cleanup-db.service"
+description = "Cleanup udevd DB"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "ip6tables.service"
+description = "ip6tables.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "ipset.service"
+description = "ipset.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "iptables.service"
+description = "iptables.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "irqbalance.service"
+description = "irqbalance daemon"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "iscsi-onboot.service"
+description = "Special handling of early boot iSCSI sessions"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "iscsi-shutdown.service"
+description = "Logout off all iSCSI sessions on shutdown"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "iscsi.service"
+description = "Login and scanning of iSCSI devices"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "iscsid.service"
+description = "Open-iSCSI"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "iscsiuio.service"
+description = "iSCSI UserSpace I/O driver"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "kdump.service"
+description = "Crash recovery kernel arming"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "kmod-static-nodes.service"
+description = "Create list of required static device nodes for the current kernel"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "ksm.service"
+description = "Kernel Samepage Merging"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "ksmtuned.service"
+description = "Kernel Samepage Merging (KSM) Tuning Daemon"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "ldconfig.service"
+description = "Rebuild Dynamic Linker Cache"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "libstoragemgmt.service"
+description = "libstoragemgmt plug-in server daemon"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "libvirt-guests.service"
+description = "Suspend/Resume Running libvirt Guests"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "libvirtd.service"
+description = "Virtualization daemon"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "loadmodules.service"
+description = "Load legacy module configuration"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "lvm2-activation-early.service"
+description = "lvm2-activation-early.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "lvm2-activation.service"
+description = "lvm2-activation.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "lvm2-lvmpolld.service"
+description = "LVM2 poll daemon"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "lvm2-monitor.service"
+description = "Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "lvm2-pvscan@8:2.service"
+description = "LVM event activation on device 8:2"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "mcelog.service"
+description = "Machine Check Exception Logging Daemon"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "mdmonitor.service"
+description = "Software RAID monitoring and management"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "microcode.service"
+description = "Load CPU microcode update"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "mlocate-updatedb.service"
+description = "Update a database for mlocate"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "ModemManager.service"
+description = "Modem Manager"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "modprobe@efi_pstore.service"
+description = "modprobe@efi_pstore.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "multipathd.service"
+description = "Device-Mapper Multipath Device Controller"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "network.service"
+description = "network.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "NetworkManager-wait-online.service"
+description = "Network Manager Wait Online"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "NetworkManager.service"
+description = "Network Manager"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "nfs-idmapd.service"
+description = "NFSv4 ID-name mapping service"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "nfs-mountd.service"
+description = "NFS Mount Daemon"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "nfs-server.service"
+description = "NFS server and services"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "nfs-utils.service"
+description = "NFS server and client services"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "nfsdcld.service"
+description = "NFSv4 Client Tracking Daemon"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "nftables.service"
+description = "Netfilter Tables"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "nis-domainname.service"
+description = "Read and set NIS domainname from /etc/sysconfig/network"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "ntpd.service"
+description = "ntpd.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "ntpdate.service"
+description = "ntpdate.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "nvmefc-boot-connections.service"
+description = "Auto-connect to subsystems on FC-NVME devices found during boot"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "ostree-remount.service"
+description = "OSTree Remount OS/ Bind Mounts"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "packagekit.service"
+description = "PackageKit Daemon"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "plymouth-quit-wait.service"
+description = "Hold until boot process finishes up"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "plymouth-quit.service"
+description = "Terminate Plymouth Boot Screen"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "plymouth-read-write.service"
+description = "Tell Plymouth To Write Out Runtime Data"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "plymouth-start.service"
+description = "Show Plymouth Boot Screen"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "plymouth-switch-root.service"
+description = "Plymouth switch root service"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "polkit.service"
+description = "Authorization Manager"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "power-profiles-daemon.service"
+description = "power-profiles-daemon.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "rbdmap.service"
+description = "rbdmap.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "rc-local.service"
+description = "/etc/rc.d/rc.local Compatibility"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "realmd.service"
+description = "Realm and Domain Configuration"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "rescue.service"
+description = "Rescue Shell"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "rpc-gssd.service"
+description = "RPC security service for NFS client and server"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "rpc-statd-notify.service"
+description = "Notify NFS peers of a restart"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "rpc-statd.service"
+description = "NFS status monitor for NFSv2/3 locking."
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "rpcbind.service"
+description = "RPC Bind"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "rsyslog.service"
+description = "System Logging Service"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "rtkit-daemon.service"
+description = "RealtimeKit Scheduling Policy Service"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "selinux-autorelabel-mark.service"
+description = "Mark the need to relabel after reboot"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "smartd.service"
+description = "Self Monitoring and Reporting Technology (SMART) Daemon"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "sntp.service"
+description = "sntp.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "sshd-keygen@ecdsa.service"
+description = "OpenSSH ecdsa Server Key Generation"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "sshd-keygen@ed25519.service"
+description = "OpenSSH ed25519 Server Key Generation"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "sshd-keygen@rsa.service"
+description = "OpenSSH rsa Server Key Generation"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "sshd.service"
+description = "OpenSSH server daemon"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "sssd-kcm.service"
+description = "SSSD Kerberos Cache Manager"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "sssd.service"
+description = "System Security Services Daemon"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-ask-password-console.service"
+description = "Dispatch Password Requests to Console"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-ask-password-plymouth.service"
+description = "Forward Password Requests to Plymouth"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-ask-password-wall.service"
+description = "Forward Password Requests to Wall"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-binfmt.service"
+description = "Set Up Additional Binary Formats"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-coredump@0.service"
+description = "Process Core Dump"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-firstboot.service"
+description = "First Boot Wizard"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-fsck-root.service"
+description = "File System Check on Root Device"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-hwdb-update.service"
+description = "Rebuild Hardware Database"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-initctl.service"
+description = "initctl Compatibility Daemon"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-journal-catalog-update.service"
+description = "Rebuild Journal Catalog"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-journal-flush.service"
+description = "Flush Journal to Persistent Storage"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "systemd-journald.service"
+description = "Journal Service"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "systemd-logind.service"
+description = "Login Service"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "systemd-machine-id-commit.service"
+description = "Commit a transient machine-id on disk"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-machined.service"
+description = "Virtual Machine and Container Registration Service"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "systemd-modules-load.service"
+description = "Load Kernel Modules"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "systemd-pstore.service"
+description = "Platform Persistent Storage Archival"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-random-seed.service"
+description = "Load/Save Random Seed"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "systemd-remount-fs.service"
+description = "Remount Root and Kernel File Systems"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "systemd-rfkill.service"
+description = "Load/Save RF Kill Switch Status"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-sysctl.service"
+description = "Apply Kernel Variables"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "systemd-sysusers.service"
+description = "Create System Users"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-timesyncd.service"
+description = "systemd-timesyncd.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-tmpfiles-clean.service"
+description = "Cleanup of Temporary Directories"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-tmpfiles-setup-dev.service"
+description = "Create Static Device Nodes in /dev"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "systemd-tmpfiles-setup.service"
+description = "Create Volatile Files and Directories"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "systemd-udev-settle.service"
+description = "udev Wait for Complete Device Initialization"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "systemd-udev-trigger.service"
+description = "udev Coldplug all Devices"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "systemd-udevd.service"
+description = "udev Kernel Device Manager"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "systemd-update-done.service"
+description = "Update is Completed"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-update-utmp-runlevel.service"
+description = "Update UTMP about System Runlevel Changes"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "systemd-update-utmp.service"
+description = "Update UTMP about System Boot/Shutdown"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "systemd-user-sessions.service"
+description = "Permit User Sessions"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "systemd-vconsole-setup.service"
+description = "Setup Virtual Console"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "tlp.service"
+description = "tlp.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "tuned.service"
+description = "Dynamic System Tuning Daemon"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "udisks2.service"
+description = "Disk Manager"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "unbound-anchor.service"
+description = "update of the root trust anchor for DNSSEC validation in unbound"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "upower.service"
+description = "Daemon for power management"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "user-runtime-dir@1000.service"
+description = "User runtime directory /run/user/1000"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "user@1000.service"
+description = "User Manager for UID 1000"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "vdo.service"
+description = "VDO volume services"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "vgauthd.service"
+description = "VGAuth Service for open-vm-tools"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "virtlockd.service"
+description = "Virtual machine lock manager"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "virtlogd.service"
+description = "Virtual machine log manager"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "vmtoolsd.service"
+description = "Service for virtual machines hosted on VMware"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "wpa_supplicant.service"
+description = "WPA supplicant"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "xencommons.service"
+description = "xencommons.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "xendomains.service"
+description = "xendomains.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "ypbind.service"
+description = "ypbind.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "yppasswdd.service"
+description = "yppasswdd.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "ypserv.service"
+description = "ypserv.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "ypxfrd.service"
+description = "ypxfrd.service"
+load_state = "not-found"
+active_state = "inactive"
+sub_state = "dead"
+
+[logind]
+sessions = [
+    "user1 user active local",
+]
