@@ -36,7 +36,8 @@ columns  = ["disks", "memory", "services"]
 disk        = [80, 90]      # % of space used
 inodes      = [80, 90]      # % of inodes used
 memory      = [80, 90]      # % used: (MemTotal - MemAvailable) / MemTotal
-swap        = [10, 20]      # % used
+swap        = [80, 90]      # % used. Idle pages are swapped out even with RAM to
+                            # spare, so a low share is normal: see pressure
 load        = [1.0, 2.0]    # load average per online CPU
 pressure    = [10, 25]      # PSI "some avg10", %
 temperature = [70, 85]      # degrees Celsius
@@ -265,7 +266,9 @@ pub struct Thresholds {
     pub inodes: Levels<u8>,
     /// % of RAM used, from `MemAvailable`.
     pub memory: Levels<u8>,
-    /// % of swap used.
+    /// % of swap used. As high as the RAM levels: the kernel moves idle
+    /// pages to swap even when RAM is free, so a fifth of the swap in use is
+    /// no sign of trouble. Memory pressure is what shows a starved machine.
     pub swap: Levels<u8>,
     /// Load average per online CPU.
     pub load: Levels<f64>,
@@ -281,7 +284,7 @@ impl Default for Thresholds {
             disk: levels(80, 90),
             inodes: levels(80, 90),
             memory: levels(80, 90),
-            swap: levels(10, 20),
+            swap: levels(80, 90),
             load: levels(1.0, 2.0),
             pressure: levels(10, 25),
             temperature: levels(70, 85),

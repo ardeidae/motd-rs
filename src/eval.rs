@@ -154,7 +154,12 @@ mod tests {
 
     #[test]
     fn memory_rows_use_their_own_levels() {
-        let thresholds = Thresholds::default(); // memory 80/90, swap 10/20
+        // Distinct levels, so that a swap row judged with the RAM ones fails.
+        let thresholds = Thresholds {
+            memory: Levels { warn: 80, crit: 90 },
+            swap: Levels { warn: 10, crit: 20 },
+            ..Thresholds::default()
+        };
         let mut sections = [Section::new(
             SectionId::Memory,
             vec![
@@ -184,6 +189,26 @@ mod tests {
             [Status::Ok, Status::Warn, Status::Ok, Status::Unknown]
         );
         assert_eq!(section.status, Status::Warn);
+    }
+
+    /// 7.7G of 40G swap (shown as 20%) with plenty of RAM left is idle pages
+    /// swapped out, not an emergency: the default levels must not flag it.
+    #[test]
+    fn default_swap_levels_ignore_a_fifth_used() {
+        const GIB: u64 = 1 << 30;
+        let mut sections = [Section::new(
+            SectionId::Memory,
+            vec![Item::new(
+                "swap",
+                Value::Usage {
+                    used: 77 * GIB / 10,
+                    total: 40 * GIB,
+                },
+            )],
+        )];
+        evaluate(&mut sections, &Thresholds::default());
+        let [section] = &sections;
+        assert_eq!(section.status, Status::Ok);
     }
 
     #[test]
