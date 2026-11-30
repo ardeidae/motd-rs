@@ -147,7 +147,7 @@ fn check_config_good_and_bad_files() {
     let dir = scratch("check");
     let good = dir.join("good.toml");
     let bad = dir.join("bad.toml");
-    std::fs::write(&good, "[display]\nmax_rows = 4\n").unwrap();
+    std::fs::write(&good, "[disks]\nmax_rows = 4\n").unwrap();
     std::fs::write(&bad, "[thresholds]\ndisk = [95, 90]\n").unwrap();
 
     let out = run(&["--check-config", "--config", good.to_str().unwrap()]);
@@ -341,7 +341,7 @@ fn watched_services_column() {
     assert_eq!(
         column_rows(
             "rpi4-ubuntu",
-            "[display]\nmax_rows = 20\n[services]\nwatch = [\"ssh\", \"k3s\", \"ufw\", \"apt-daily\", \"apport\", \"auditd\", \"process:sshd\", \"process:nginx\"]\n",
+            "[services]\nwatch = [\"ssh\", \"k3s\", \"ufw\", \"apt-daily\", \"apport\", \"auditd\", \"process:sshd\", \"process:nginx\"]\n",
             "SERVICES"
         ),
         [

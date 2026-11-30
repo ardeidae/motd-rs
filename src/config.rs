@@ -23,7 +23,6 @@ pub const DEFAULT_CONFIG: &str = r#"# motd-rs configuration. Every key is option
 
 [display]
 width    = "auto"    # "auto" (terminal width, 100 when not a terminal) or a number >= 20
-max_rows = 8         # rows per column; the rest is summarised as "+N more"
 icons    = "ascii"   # "ascii" | "nerd" (Nerd Font glyphs, same layout)
 color    = "auto"    # "auto" (terminal only; NO_COLOR, CLICOLOR_FORCE, TERM=dumb honoured) | "always" | "never"
 charset  = "auto"    # "auto" (from LC_ALL / LC_CTYPE / LANG) | "utf8" | "ascii"
@@ -45,6 +44,7 @@ temperature = [70, 85]      # degrees Celsius
 [disks]
 exclude         = ["/boot", "/boot/efi", "/snap/*"]   # mount points; globs: ? and * (* also matches /)
 include_network = false                               # NFS, CIFS, ... (statvfs can hang)
+max_rows        = 8                                   # rows shown; the rest is summarised as "+N more"
 
 [services]
 watch        = []      # systemd units ("sshd", ".service" implied) or "process:<name>"
@@ -82,8 +82,6 @@ pub struct Config {
 pub struct Display {
     /// Output width.
     pub width: Width,
-    /// Rows per column before `+N more`.
-    pub max_rows: u16,
     /// Icon set.
     pub icons: Icons,
     /// When to emit colour escapes.
@@ -100,7 +98,6 @@ impl Default for Display {
     fn default() -> Self {
         Self {
             width: Width::Auto,
-            max_rows: 8,
             icons: Icons::Ascii,
             color: ColorMode::Auto,
             charset: Charset::Auto,
@@ -308,6 +305,10 @@ pub struct Disks {
     /// Show network filesystems. Off by default: `statvfs` on a dead server
     /// can hang in the kernel.
     pub include_network: bool,
+    /// Rows shown before `+N more`. Only the disks are limited: they are
+    /// found on their own and can be many, while services and ports are
+    /// the ones the user listed.
+    pub max_rows: u16,
 }
 
 impl Default for Disks {
@@ -315,6 +316,7 @@ impl Default for Disks {
         Self {
             exclude: ["/boot", "/boot/efi", "/snap/*"].map(String::from).to_vec(),
             include_network: false,
+            max_rows: 8,
         }
     }
 }
@@ -660,14 +662,15 @@ fn validate(config: &Config) -> Result<(), (&'static str, String)> {
     {
         return Err(("display.width", format!("must be at least {MIN_WIDTH}")));
     }
-    if display.max_rows == 0 {
-        return Err(("display.max_rows", "must be at least 1".into()));
-    }
     if has_duplicates(&display.header) {
         return Err(("display.header", "lists an entry twice".into()));
     }
     if has_duplicates(&display.columns) {
         return Err(("display.columns", "lists an entry twice".into()));
+    }
+
+    if config.disks.max_rows == 0 {
+        return Err(("disks.max_rows", "must be at least 1".into()));
     }
 
     let t = &config.thresholds;
@@ -769,7 +772,6 @@ mod tests {
             r#"
             [display]
             width = 120
-            max_rows = 3
             icons = "nerd"
             color = "never"
             charset = "utf8"
@@ -781,6 +783,7 @@ mod tests {
             [disks]
             exclude = []
             include_network = true
+            max_rows = 3
             [services]
             watch = ["sshd", "ssh.socket", "process:myapp"]
             failed_units = false
@@ -791,7 +794,6 @@ mod tests {
         .unwrap();
         let display = &config.display;
         assert_eq!(display.width, Width::Fixed(120));
-        assert_eq!(display.max_rows, 3);
         assert_eq!(display.icons, Icons::Nerd);
         assert_eq!(display.color, ColorMode::Never);
         assert_eq!(display.charset, Charset::Utf8);
@@ -801,6 +803,7 @@ mod tests {
         assert_eq!(config.thresholds.temperature, levels(0, 0));
         assert_eq!(config.disks.exclude.len(), 0);
         assert!(config.disks.include_network);
+        assert_eq!(config.disks.max_rows, 3);
         assert_eq!(
             config.services.watch,
             [
@@ -859,7 +862,7 @@ mod tests {
             "[display]\nwidth = 70000\n",
             "[display]\nheader = [\"disks\"]\n",
             "[display]\ncolumns = [\"host\"]\n",
-            "[display]\nmax_rows = -1\n",
+            "[disks]\nmax_rows = -1\n",
             "[thresholds]\ndisk = [80]\n",
             "[thresholds]\ndisk = [80, 90, 95]\n",
             "[thresholds]\ndisk = [80, 300]\n",
@@ -888,7 +891,7 @@ mod tests {
     fn inconsistent_values_are_rejected() {
         for (text, key) in [
             ("[display]\nwidth = 19\n", "display.width"),
-            ("[display]\nmax_rows = 0\n", "display.max_rows"),
+            ("[disks]\nmax_rows = 0\n", "disks.max_rows"),
             (
                 "[display]\nheader = [\"host\", \"host\"]\n",
                 "display.header",
@@ -990,8 +993,8 @@ mod tests {
         let dir = scratch("first");
         let user = dir.join("user.toml");
         let system = dir.join("system.toml");
-        std::fs::write(&user, "[display]\nmax_rows = 2\n").unwrap();
-        std::fs::write(&system, "[display]\nmax_rows = 5\n").unwrap();
+        std::fs::write(&user, "[disks]\nmax_rows = 2\n").unwrap();
+        std::fs::write(&system, "[disks]\nmax_rows = 5\n").unwrap();
         let optional = |path: &Path| Candidate {
             path: path.to_path_buf(),
             required: false,
@@ -1002,7 +1005,7 @@ mod tests {
             optional(&user),
             optional(&system),
         ]);
-        assert_eq!(loaded.config.display.max_rows, 2);
+        assert_eq!(loaded.config.disks.max_rows, 2);
         assert_eq!(loaded.path.as_deref(), Some(user.as_path()));
         assert!(loaded.error.is_none());
 
@@ -1017,7 +1020,7 @@ mod tests {
         let dir = scratch("broken");
         let broken = dir.join("broken.toml");
         let fallback = dir.join("fallback.toml");
-        std::fs::write(&broken, "[display]\nmax_rows = 2\nbogus = 1\n").unwrap();
+        std::fs::write(&broken, "[disks]\nmax_rows = 2\nbogus = 1\n").unwrap();
         std::fs::write(&fallback, "").unwrap();
         let loaded = load(&[
             Candidate {

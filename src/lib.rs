@@ -133,7 +133,7 @@ pub fn run(options: &Options) -> Result<String, Error> {
     let display = &config.display;
     let options = render::TextOptions {
         width: output_width(display.width, options, ctx.sys.as_ref()),
-        max_rows: usize::from(display.max_rows.max(1)),
+        disk_rows: usize::from(config.disks.max_rows.max(1)),
         header: &display.header,
         columns: &display.columns,
         glyphs: render::Glyphs::new(display.icons, charset),

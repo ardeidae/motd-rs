@@ -41,8 +41,9 @@ const CONFIG_ALERT: &str = "config error (motd-rs --check-config)";
 pub struct TextOptions<'a> {
     /// Maximum line width, in cells.
     pub width: usize,
-    /// Rows per grid column before `+N more` (at least 1).
-    pub max_rows: usize,
+    /// Disk rows before `+N more` (at least 1). Services and ports are
+    /// never cut: the user listed them.
+    pub disk_rows: usize,
     /// Header parts, in order.
     pub header: &'a [HeaderItem],
     /// Grid columns, in order.
@@ -424,7 +425,7 @@ fn load_parts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
 /// row (they would double the disk rows for a number that is nearly always
 /// low): `!! /var inodes 95%`, and the critical rows of a section whose
 /// column is not in `display.columns` (`!! nginx failed`). Rows folded into
-/// `+N more` are not listed: `max_rows` is the user's to size, and the
+/// `+N more` are not listed: `disks.max_rows` is the user's to size, and the
 /// summary takes their colour.
 fn alerts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
     let mut parts = Vec::new();
@@ -505,6 +506,8 @@ struct Block {
     /// States line up on their right edge. Usage values have a fixed
     /// layout, and `?` or `none` sit where the bar starts.
     align_right: bool,
+    /// Rows shown before `+N more`.
+    max_rows: usize,
 }
 
 /// The grid: each configured column with something to show, as many side
@@ -515,7 +518,7 @@ fn grid_lines(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
     let blocks: Vec<Block> = options
         .columns
         .iter()
-        .filter_map(|column| block(report, *column, options.charset))
+        .filter_map(|column| block(report, *column, options))
         .collect();
     let natural: Vec<usize> = blocks.iter().map(|b| natural_width(b, options)).collect();
     let count = column_count(&natural, options.width);
@@ -624,7 +627,8 @@ impl Block {
     /// fit), each in their original order. Past `max_rows` rows the summary
     /// takes the place of the last row, and the rows kept are the worst ones
     /// first: a problem is never hidden behind rows that are fine.
-    fn split(&self, max_rows: usize) -> (Vec<&Row>, Vec<&Row>) {
+    fn split(&self) -> (Vec<&Row>, Vec<&Row>) {
+        let max_rows = self.max_rows;
         if self.rows.len() <= max_rows {
             return (self.rows.iter().collect(), Vec::new());
         }
@@ -661,7 +665,8 @@ impl Block {
 
 /// The block of a configured column, or None when it has nothing to show
 /// (section not collected, nothing watched).
-fn block(report: &Report, column: Column, charset: OutputCharset) -> Option<Block> {
+fn block(report: &Report, column: Column, options: &TextOptions<'_>) -> Option<Block> {
+    let charset = options.charset;
     let shown = |id| {
         report
             .section(id)
@@ -676,6 +681,7 @@ fn block(report: &Report, column: Column, charset: OutputCharset) -> Option<Bloc
                 status: section.status,
                 rows: usage_rows(section, false, charset),
                 align_right: false,
+                max_rows: options.disk_rows.max(1),
             })
         }
         Column::Memory => {
@@ -686,6 +692,7 @@ fn block(report: &Report, column: Column, charset: OutputCharset) -> Option<Bloc
                 status: section.status,
                 rows: memory_rows(section),
                 align_right: false,
+                max_rows: usize::MAX,
             })
         }
         Column::Services => {
@@ -712,6 +719,7 @@ fn state_block(
         status: section.status,
         rows: state_rows(section, charset),
         align_right: true,
+        max_rows: usize::MAX,
     }
 }
 
@@ -883,7 +891,7 @@ fn natural_width(block: &Block, options: &TextOptions<'_>) -> usize {
         .max()
         .unwrap_or(0);
     let title = options.glyphs.prefix(block.icon).chars().count() + block.title.len();
-    let (_, hidden) = block.split(options.max_rows);
+    let (_, hidden) = block.split();
     let more = if hidden.is_empty() {
         0
     } else {
@@ -903,7 +911,7 @@ fn block_lines(block: &Block, width: usize, options: &TextOptions<'_>) -> Vec<Li
     title.fit(width);
 
     let layout = Layout::new(block, width);
-    let (shown, hidden) = block.split(options.max_rows);
+    let (shown, hidden) = block.split();
     let mut lines = vec![title];
     for row in shown {
         let mut line = match row {
@@ -996,7 +1004,7 @@ fn usage_cells(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{Display, Icons, Thresholds};
+    use crate::config::{Disks, Display, Icons, Thresholds};
     use crate::model::{Host, Item, Meta, ServiceState};
 
     const GIB: u64 = 1 << 30;
@@ -1108,7 +1116,7 @@ mod tests {
             report,
             &TextOptions {
                 width,
-                max_rows: usize::from(display.max_rows),
+                disk_rows: usize::from(Disks::default().max_rows),
                 header: &display.header,
                 columns: &display.columns,
                 glyphs: Glyphs::new(icons, charset),
@@ -1265,12 +1273,11 @@ httpd inactive                    80/tcp    closed
         let coloured = text(&report, 100, Icons::Ascii, true);
         assert!(coloured.contains("\x1b[31m+6 more\x1b[0m"), "{coloured}");
         // One row allowed: only the summary.
-        let display = Display::default();
         let one_row = render(
             &report,
             &TextOptions {
                 width: 100,
-                max_rows: 1,
+                disk_rows: 1,
                 header: &[],
                 columns: &[Column::Disks],
                 glyphs: Glyphs::new(Icons::Ascii, OutputCharset::Utf8),
@@ -1279,7 +1286,31 @@ httpd inactive                    80/tcp    closed
             },
         );
         assert_eq!(one_row, "DISKS\n+13 more\n");
-        assert_eq!(display.max_rows, 8);
+        assert_eq!(Disks::default().max_rows, 8);
+    }
+
+    #[test]
+    fn watched_services_and_ports_are_never_summarised() {
+        // The user listed them: all are shown, whatever `disks.max_rows`.
+        let mut report = report();
+        let services = section_mut(&mut report, SectionId::Services);
+        services.items = (0..12)
+            .map(|i| Item::new(format!("unit{i}"), Value::State(ServiceState::Running)))
+            .collect();
+        let out = render(
+            &report,
+            &TextOptions {
+                width: 100,
+                disk_rows: 2,
+                header: &[],
+                columns: &[Column::Services],
+                glyphs: Glyphs::new(Icons::Ascii, OutputCharset::Utf8),
+                palette: Palette::new(false),
+                charset: OutputCharset::Utf8,
+            },
+        );
+        assert_eq!(out.lines().count(), 13, "{out}");
+        assert!(!out.contains("more"), "{out}");
     }
 
     #[test]
@@ -1333,7 +1364,7 @@ httpd inactive                    80/tcp    closed
                 &report(),
                 &TextOptions {
                     width,
-                    max_rows: 8,
+                    disk_rows: 8,
                     header: &[HeaderItem::Alerts],
                     columns: &[Column::Memory],
                     glyphs: Glyphs::new(Icons::Ascii, OutputCharset::Utf8),
@@ -1458,7 +1489,7 @@ httpd inactive                    80/tcp    closed
             &report,
             &TextOptions {
                 width: 100,
-                max_rows: 8,
+                disk_rows: 8,
                 header: &display.header,
                 columns: &display.columns,
                 glyphs: Glyphs::new(Icons::Nerd, OutputCharset::Ascii),

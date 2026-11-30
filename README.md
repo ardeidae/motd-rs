@@ -35,8 +35,9 @@ critical, **grey** `?` unknown. Every section is collected on its own: one
 that fails or is too slow shows `?`, and the rest is printed as usual.
 Empty sections and lines are hidden. The columns sit side by side when the
 terminal is wide enough for them, else in rows of two, else one under the
-other. Past `max_rows` rows a column ends with `+N more`, and the rows it
-keeps are the ones in trouble first.
+other. Every watched service and port is shown. The disks, found on their
+own, stop at `max_rows` rows with a `+N more` row, and the disks kept are
+the ones in trouble first.
 
 ## Goals
 
@@ -133,7 +134,6 @@ login: the defaults are used and the error is shown in the alert line.
 
 [display]
 width    = "auto"    # "auto" (terminal width, 100 when not a terminal) or a number >= 20
-max_rows = 8         # rows per column; the rest is summarised as "+N more"
 icons    = "ascii"   # "ascii" | "nerd" (Nerd Font glyphs, same layout)
 color    = "auto"    # "auto" (terminal only; NO_COLOR, CLICOLOR_FORCE, TERM=dumb honoured) | "always" | "never"
 charset  = "auto"    # "auto" (from LC_ALL / LC_CTYPE / LANG) | "utf8" | "ascii"
@@ -155,6 +155,7 @@ temperature = [70, 85]      # degrees Celsius
 [disks]
 exclude         = ["/boot", "/boot/efi", "/snap/*"]   # mount points; globs: ? and * (* also matches /)
 include_network = false                               # NFS, CIFS, ... (statvfs can hang)
+max_rows        = 8                                   # rows shown; the rest is summarised as "+N more"
 
 [services]
 watch        = []      # systemd units ("sshd", ".service" implied) or "process:<name>"
