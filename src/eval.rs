@@ -39,6 +39,7 @@ fn judge(
             usage(used, total, thresholds.swap)
         }
         (SectionId::Disks, _, &Value::Usage { used, total }) => usage(used, total, thresholds.disk),
+        (_, _, &Value::Inodes { used, total }) => usage(used, total, thresholds.inodes),
         (_, _, &Value::State(state)) => Some(watched(state)),
         _ => None,
     }
@@ -210,6 +211,48 @@ mod tests {
         evaluate(&mut sections, &Thresholds::default()); // disk 80/90
         let statuses: Vec<Status> = sections[0].items.iter().map(|i| i.status).collect();
         assert_eq!(statuses, [Status::Ok, Status::Crit, Status::Unknown]);
+        assert_eq!(sections[0].status, Status::Crit);
+    }
+
+    #[test]
+    fn inodes_use_their_own_levels() {
+        let thresholds = Thresholds {
+            inodes: Levels { warn: 50, crit: 60 },
+            ..Thresholds::default()
+        };
+        let mut sections = [Section::new(
+            SectionId::Disks,
+            vec![
+                Item::new(
+                    "/",
+                    Value::Usage {
+                        used: 55,
+                        total: 100,
+                    },
+                ),
+                Item::new(
+                    "/",
+                    Value::Inodes {
+                        used: 55,
+                        total: 100,
+                    },
+                ),
+                Item::new(
+                    "/var",
+                    Value::Inodes {
+                        used: 60,
+                        total: 100,
+                    },
+                ),
+            ],
+        )];
+        evaluate(&mut sections, &thresholds); // disk 80/90
+        let statuses: Vec<Status> = sections[0].items.iter().map(|i| i.status).collect();
+        assert_eq!(
+            statuses,
+            [Status::Ok, Status::Warn, Status::Crit],
+            "the space row of / stays Ok: its own number is under the disk levels"
+        );
         assert_eq!(sections[0].status, Status::Crit);
     }
 

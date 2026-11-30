@@ -200,11 +200,22 @@ impl fmt::Display for ServiceState {
 /// The value of one row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Value {
-    /// A filled capacity, in bytes (or inodes). Rendered as bar, percent, size.
+    /// A filled capacity, in bytes. Rendered as bar, percent, size.
     Usage {
         /// Amount in use.
         used: u64,
         /// Capacity. `0` means unknown or empty: no percentage can be shown.
+        total: u64,
+    },
+    /// Inodes of a filesystem, in the disks section after the space row of
+    /// the same mount point. A row of its own rather than a second value of
+    /// the space row, so each row's status describes the one number it has:
+    /// a disk with free space but no inode left is not shown as a full disk.
+    /// Not a grid row: the text output shows it only in the alert line.
+    Inodes {
+        /// Inodes in use.
+        used: u64,
+        /// Inodes of the filesystem, never 0 (no row without an inode table).
         total: u64,
     },
     /// Load averages over 1, 5 and 15 minutes, in hundredths (`1.56` → 156:
@@ -237,8 +248,8 @@ pub enum Value {
     Missing,
 }
 
-/// `used` as a whole percentage of `total`, **rounded up**, as POSIX
-/// requires for `df`: usage is never under-reported (99.01 % is 100), and the
+/// `used` as a whole percentage of `total` (bytes or inodes), **rounded up**,
+/// as POSIX requires for `df`: usage is never under-reported (99.01 % is 100), and the
 /// number matches what `df` prints. Thresholds and display both use this
 /// function, so a row's colour always agrees with its number. `None` when
 /// `total` is 0: nothing to fill, no percentage.

@@ -81,6 +81,21 @@ fn section(out: &mut String, section: &Section) {
     out.push_str("]}");
 }
 
+/// The type and keys of a filled capacity: `used`, `total`, and the
+/// `percent` thresholds use (`null` when there is nothing to fill).
+fn usage(out: &mut String, kind: &str, used: u64, total: u64) {
+    let _ = write!(
+        out,
+        "\"{kind}\",\"used\":{used},\"total\":{total},\"percent\":"
+    );
+    match usage_percent(used, total) {
+        Some(percent) => {
+            let _ = write!(out, "{percent}");
+        }
+        None => out.push_str("null"),
+    }
+}
+
 /// An item is flat: its label and status, the value's `type`, then the
 /// value's own keys, so `jq 'select(.percent >= 80)'` needs no nesting.
 fn item(out: &mut String, item: &Item) {
@@ -88,18 +103,8 @@ fn item(out: &mut String, item: &Item) {
     string(out, &item.label);
     let _ = write!(out, ",\"status\":\"{}\",\"type\":", item.status);
     match &item.value {
-        Value::Usage { used, total } => {
-            let _ = write!(
-                out,
-                "\"usage\",\"used\":{used},\"total\":{total},\"percent\":"
-            );
-            match usage_percent(*used, *total) {
-                Some(percent) => {
-                    let _ = write!(out, "{percent}");
-                }
-                None => out.push_str("null"),
-            }
-        }
+        Value::Usage { used, total } => usage(out, "usage", *used, *total),
+        Value::Inodes { used, total } => usage(out, "inodes", *used, *total),
         Value::Load { hundredths, cpus } => {
             out.push_str("\"load\",\"load\":[");
             for (index, value) in hundredths.iter().enumerate() {
@@ -236,6 +241,14 @@ mod tests {
                     },
                     Status::Warn,
                 ),
+                item(
+                    "/",
+                    Value::Inodes {
+                        used: 12,
+                        total: 1000,
+                    },
+                    Status::Ok,
+                ),
                 item("/srv", Value::Missing, Status::Unknown),
             ],
         );
@@ -328,6 +341,7 @@ mod tests {
                 r#"{"label":"procs","status":"ok","type":"count","count":98}]},"#,
                 r#""disks":{"status":"warn","error":null,"items":["#,
                 r#"{"label":"/","status":"warn","type":"usage","used":7901,"total":10000,"percent":80},"#,
+                r#"{"label":"/","status":"ok","type":"inodes","used":12,"total":1000,"percent":2},"#,
                 r#"{"label":"/srv","status":"unknown","type":"missing"}]},"#,
                 r#""memory":{"status":"ok","error":null,"items":["#,
                 r#"{"label":"swap","status":"ok","type":"usage","used":0,"total":0,"percent":null},"#,

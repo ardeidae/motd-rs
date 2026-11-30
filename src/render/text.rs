@@ -421,6 +421,9 @@ fn load_parts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
 /// One part per critical row of the grid sections (`!! /home 91%`,
 /// `!! nginx failed`), after the config error when there is one. They are
 /// repeated here so a problem is seen even when its column is cut or hidden.
+/// Inodes have no grid row (they would double the disk rows for a number
+/// that is nearly always low), so this line is the only place a critical
+/// one shows: `!! /var inodes 95%`.
 fn alerts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
     let mut parts = Vec::new();
     if report.meta.config_error.is_some() {
@@ -437,14 +440,15 @@ fn alerts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
     ];
     for section in grid.iter().filter_map(|id| report.section(*id)) {
         for item in section.items.iter().filter(|i| i.status == Status::Crit) {
-            let value = match &item.value {
-                Value::Usage { used, total } => format_percent(*used, *total),
-                Value::State(state) => state.as_str().to_owned(),
+            let (what, value) = match &item.value {
+                Value::Usage { used, total } => ("", format_percent(*used, *total)),
+                Value::Inodes { used, total } => ("inodes ", format_percent(*used, *total)),
+                Value::State(state) => ("", state.as_str().to_owned()),
                 _ => continue,
             };
             let mut line = Line::new();
             line.icon(options.glyphs, Icon::Alert, Style::Status(item.status))
-                .plain(format!("{} ", sanitize(&item.label, options.charset)))
+                .plain(format!("{} {what}", sanitize(&item.label, options.charset)))
                 .status(item.status, value);
             parts.push(line);
         }
@@ -689,6 +693,7 @@ fn usage_rows(section: &Section, ratio: bool, charset: OutputCharset) -> Vec<Row
     section
         .items
         .iter()
+        .filter(|item| !matches!(item.value, Value::Inodes { .. }))
         .map(|item| Row::Pair {
             label: sanitize(&item.label, charset),
             cells: match item.value {
@@ -1243,6 +1248,42 @@ DISKS                             MEMORY                            SERVICES
             out.contains("\n!! /home 91%   !! httpd inactive\n!! 80/tcp closed\n"),
             "{out}"
         );
+    }
+
+    #[test]
+    fn inodes_only_in_the_alert_line_when_critical() {
+        let mut report = report();
+        let disks = section_mut(&mut report, SectionId::Disks);
+        disks.items.truncate(1);
+        disks.items.push(Item::new(
+            "/",
+            Value::Inodes {
+                used: 5,
+                total: 100,
+            },
+        ));
+        crate::eval::evaluate(&mut report.sections, &Thresholds::default());
+        let quiet = plain(&report, 100);
+        assert!(!quiet.contains("inodes"), "{quiet}");
+        // One disk row only: the inode row is not a grid row.
+        assert_eq!(
+            quiet.lines().filter(|l| l.starts_with("/ ")).count(),
+            1,
+            "{quiet}"
+        );
+
+        let disks = section_mut(&mut report, SectionId::Disks);
+        if let Some(item) = disks.items.last_mut() {
+            item.value = Value::Inodes {
+                used: 95,
+                total: 100,
+            };
+        }
+        crate::eval::evaluate(&mut report.sections, &Thresholds::default());
+        let out = plain(&report, 100);
+        assert!(out.contains("!! / inodes 95%   !! httpd"), "{out}");
+        let mut grid = out.lines().skip_while(|l| !l.starts_with("DISKS"));
+        assert!(grid.all(|l| !l.contains("inodes")), "{out}");
     }
 
     #[test]

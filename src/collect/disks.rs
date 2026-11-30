@@ -44,7 +44,9 @@ const NETWORK_TYPES: &[&str] = &[
 ];
 
 /// The `disks` section: one [`Value::Usage`] item per filesystem, labelled
-/// with its mount point, sorted by mount point.
+/// with its mount point, sorted by mount point, each followed by a
+/// [`Value::Inodes`] item with the same label when the filesystem has an
+/// inode table.
 #[derive(Debug)]
 pub struct Disks {
     exclude: Vec<String>,
@@ -78,13 +80,19 @@ impl Collector for Disks {
             &self.exclude,
             self.include_network,
         );
-        Ok(mounts
-            .into_iter()
-            .filter_map(|mount| {
-                let value = usage(ctx.sys.statvfs(Path::new(&mount.mount_point)))?;
-                Some(Item::new(mount.mount_point, value))
-            })
-            .collect())
+        let mut items = Vec::with_capacity(mounts.len() * 2);
+        for mount in mounts {
+            let stats = ctx.sys.statvfs(Path::new(&mount.mount_point));
+            let inodes = stats.as_ref().ok().and_then(inodes);
+            let Some(space) = usage(stats) else {
+                continue;
+            };
+            items.push(Item::new(mount.mount_point.clone(), space));
+            if let Some(inodes) = inodes {
+                items.push(Item::new(mount.mount_point, inodes));
+            }
+        }
+        Ok(items)
     }
 }
 
@@ -116,6 +124,18 @@ fn usage(stats: io::Result<FsStats>) -> Option<Value> {
         }
         Err(_) => Some(Value::Missing),
     }
+}
+
+/// The inode row of a filesystem, like `df -i`: used = inodes − free inodes,
+/// over all inodes (no reserve for root, unlike blocks). `None` when the
+/// filesystem reports no inode table (btrfs, vfat, zfs on some versions
+/// allocate inodes on demand): there is nothing that can run out.
+fn inodes(stats: &FsStats) -> Option<Value> {
+    let total = stats.total_inodes;
+    (total > 0).then(|| Value::Inodes {
+        used: total.saturating_sub(stats.free_inodes),
+        total,
+    })
 }
 
 /// Keeps one mount per filesystem worth showing, sorted by mount point.
@@ -229,15 +249,22 @@ mod tests {
         // /dev/sda2, Longhorn volumes the capturing user could not stat.
         let rows = collect_fixture("rpi4-ubuntu", &defaults());
         let labels: Vec<&str> = rows.iter().map(|(l, _)| l.as_str()).collect();
-        assert_eq!(labels, ["/", "/boot/firmware"]);
-        assert!(rows.iter().all(|(_, v)| matches!(v, Value::Usage { .. })));
+        assert_eq!(labels, ["/", "/", "/boot/firmware"]);
+        assert!(matches!(rows[0].1, Value::Usage { .. }));
+        assert!(matches!(rows[1].1, Value::Inodes { .. }));
+        // vfat has no inode table: no inode row.
+        assert!(matches!(rows[2].1, Value::Usage { .. }));
     }
 
     #[test]
     fn container_shows_its_overlay_root_only() {
         let rows = collect_fixture("container", &defaults());
         let labels: Vec<&str> = rows.iter().map(|(l, _)| l.as_str()).collect();
-        assert_eq!(labels, ["/"], "no /etc/hosts bind mount of the host disk");
+        assert_eq!(
+            labels,
+            ["/", "/"],
+            "space and inodes, no /etc/hosts bind mount of the host disk"
+        );
     }
 
     #[test]
@@ -271,6 +298,28 @@ mod tests {
                 used: 0,
                 total: u64::MAX
             })
+        );
+    }
+
+    #[test]
+    fn inodes_follow_df() {
+        let stats = |total_inodes, free_inodes| FsStats {
+            total_inodes,
+            free_inodes,
+            ..FsStats::default()
+        };
+        assert_eq!(
+            inodes(&stats(1000, 10)),
+            Some(Value::Inodes {
+                used: 990,
+                total: 1000
+            })
+        );
+        assert_eq!(inodes(&stats(0, 0)), None, "no inode table");
+        assert_eq!(
+            inodes(&stats(5, 9)),
+            Some(Value::Inodes { used: 0, total: 5 }),
+            "more free than total: clamped, no underflow"
         );
     }
 
