@@ -49,7 +49,8 @@ width() {
 }
 
 lw=$(width "$label") vw=$(width "$value")
-lbox=$(( lw + 12 )) vbox=$(( vw + 12 ))
+# 4px on each side of the text, like the state half of GitHub's badge.
+lbox=$(( lw + 8 )) vbox=$(( vw + 8 ))
 total=$(( lbox + vbox ))
 lx=$(( lbox / 2 )) vx=$(( lbox + vbox / 2 ))
 
