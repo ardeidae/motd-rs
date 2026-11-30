@@ -28,7 +28,7 @@ icons    = "ascii"   # "ascii" | "nerd" (Nerd Font glyphs, same layout)
 color    = "auto"    # "auto" (terminal only; NO_COLOR, CLICOLOR_FORCE, TERM=dumb honoured) | "always" | "never"
 charset  = "auto"    # "auto" (from LC_ALL / LC_CTYPE / LANG) | "utf8" | "ascii"
 header   = ["host", "net", "users", "load", "temp", "pressure", "alerts"]
-columns  = ["disks", "memory", "services"]
+columns  = ["disks", "memory", "services", "ports"]
 
 # [warn, crit]. A value at or above warn is shown as a warning, at or above
 # crit as critical. 0 is valid (always at least a warning).
@@ -113,7 +113,12 @@ impl Default for Display {
                 HeaderItem::Pressure,
                 HeaderItem::Alerts,
             ],
-            columns: vec![Column::Disks, Column::Memory, Column::Services],
+            columns: vec![
+                Column::Disks,
+                Column::Memory,
+                Column::Services,
+                Column::Ports,
+            ],
         }
     }
 }
@@ -223,8 +228,10 @@ pub enum Column {
     Disks,
     /// RAM and swap.
     Memory,
-    /// Watched services and ports.
+    /// Watched services.
     Services,
+    /// Watched ports.
+    Ports,
 }
 
 /// A `[warn, crit]` pair.

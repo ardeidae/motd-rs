@@ -7,11 +7,11 @@
 A fast, compact, read-only system status dashboard for the Linux message of
 the day.
 
-![motd-rs output: host line, network, load, an alert line, then disks, memory and watched services side by side](.github/screenshot.svg)
+![motd-rs output: host line, network, load, then disks, memory, watched services and ports side by side, problems in red](.github/screenshot.svg)
 
 <sub>A captured Raspberry Pi 4 (anonymised), rendered by the test suite at 120 columns with `--icons nerd`.</sub>
 
-![motd-rs output in ASCII mode: the icons are replaced by words and the alert marker by !!](.github/screenshot-ascii.svg)
+![motd-rs output in ASCII mode: the icons are replaced by words](.github/screenshot-ascii.svg)
 
 <sub>The same machine with the default ASCII icons, for terminals without a Nerd Font.</sub>
 
@@ -24,15 +24,19 @@ the day.
 |---|---|
 | Host | hostname, OS, kernel, architecture, uptime, local date |
 | Activity | default-route interface and its addresses, logged-in users and sessions, process count, load average (1, 5, 15 min) per online CPU |
-| Alerts | shown only when something is wrong: every **critical** row of the columns below, each after a `!!` marker (a warning sign with Nerd Font icons), so it is seen even when its column is cut or folded. A disk, an inode table, RAM or swap over its critical threshold, a watched service stopped or failed, a watched port closed; also a rejected config file |
+| Alerts | shown only when something critical has no row of its own below, each after a `!!` marker (a warning sign with Nerd Font icons): an inode table over its critical threshold, a rejected config file, and the critical rows of a column left out of `columns`. A problem shown in a column (a full disk, a stopped service, a closed port) is not repeated here: its row is red |
 | Disks | one row per real filesystem: usage bar, percentage, size |
 | Memory | RAM (from `MemAvailable`, so the cache does not count as used), swap (`none` when there is none), cache, buffers |
-| Services | the systemd units, processes and listening ports you ask it to watch |
+| Services | the systemd units and processes you ask it to watch |
+| Ports | the TCP and UDP ports you ask it to watch: listening or closed |
 
 Colour carries the status: **green** fine, **yellow** warning, **red**
 critical, **grey** `?` unknown. Every section is collected on its own: one
 that fails or is too slow shows `?`, and the rest is printed as usual.
-Empty sections and lines are hidden.
+Empty sections and lines are hidden. The columns sit side by side when the
+terminal is wide enough for them, else in rows of two, else one under the
+other. Past `max_rows` rows a column ends with `+N more`, and the rows it
+keeps are the ones in trouble first.
 
 ## Goals
 
@@ -134,7 +138,7 @@ icons    = "ascii"   # "ascii" | "nerd" (Nerd Font glyphs, same layout)
 color    = "auto"    # "auto" (terminal only; NO_COLOR, CLICOLOR_FORCE, TERM=dumb honoured) | "always" | "never"
 charset  = "auto"    # "auto" (from LC_ALL / LC_CTYPE / LANG) | "utf8" | "ascii"
 header   = ["host", "net", "users", "load", "temp", "pressure", "alerts"]
-columns  = ["disks", "memory", "services"]
+columns  = ["disks", "memory", "services", "ports"]
 
 # [warn, crit]. A value at or above warn is shown as a warning, at or above
 # crit as critical. 0 is valid (always at least a warning).

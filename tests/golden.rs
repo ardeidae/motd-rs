@@ -191,13 +191,16 @@ fn golden_files() {
     );
 }
 
-/// How many grid columns fit side by side at `width`.
-fn columns_allowed(width: usize) -> usize {
-    match width {
-        100.. => 3,
-        66.. => 2,
-        _ => 1,
-    }
+/// How many fixed 32-cell grid columns (2 cells apart) fit at `width`: the
+/// grid uses at least that many, more when the content is narrower.
+fn fixed_columns(width: usize) -> usize {
+    ((width + 2) / 34).max(1)
+}
+
+/// The number of blocks side by side for `blocks` blocks when `columns` may
+/// be: rows of blocks are kept even (4 blocks: 4, 2 + 2 or 1 per row).
+fn even_columns(blocks: usize, columns: usize) -> usize {
+    blocks.div_ceil(blocks.div_ceil(columns.clamp(1, blocks.max(1))))
 }
 
 /// The column titles a plain line holds (a title is a cell of its own,
@@ -225,18 +228,26 @@ fn check_layout(label: &str, width: usize, icons: Icons, text: &str) {
         assert!(text.is_ascii(), "{context}: not 7-bit:\n{text}");
     }
 
-    let per_line: Vec<usize> = lines.iter().map(|line| titles_in(line)).collect();
-    let total: usize = per_line.iter().sum();
-    let allowed = columns_allowed(width);
-    assert!(
-        per_line.iter().all(|&count| count <= allowed),
-        "{context}: more than {allowed} columns side by side\n{text}"
-    );
-    if let Some(&first) = per_line.iter().find(|&&count| count > 0) {
+    // Lines that hold column titles: one per row of blocks.
+    let rows: Vec<usize> = lines
+        .iter()
+        .map(|line| titles_in(line))
+        .filter(|&count| count > 0)
+        .collect();
+    let total: usize = rows.iter().sum();
+    if let Some(&first) = rows.first() {
+        assert!(
+            first >= even_columns(total, fixed_columns(width)),
+            "{context}: the grid does not use the columns it may\n{text}"
+        );
         assert_eq!(
             first,
-            total.min(allowed),
-            "{context}: the grid does not use the columns it may\n{text}"
+            even_columns(total, first),
+            "{context}: uneven rows of blocks\n{text}"
+        );
+        assert!(
+            rows.iter().all(|&count| count <= first),
+            "{context}: a row of blocks wider than the first\n{text}"
         );
     }
 }

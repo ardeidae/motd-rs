@@ -418,12 +418,14 @@ fn load_parts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
     vec![procs, load]
 }
 
-/// One part per critical row of the grid sections (`!! /home 91%`,
-/// `!! nginx failed`), after the config error when there is one. They are
-/// repeated here so a problem is seen even when its column is cut or hidden.
-/// Inodes have no grid row (they would double the disk rows for a number
-/// that is nearly always low), so this line is the only place a critical
-/// one shows: `!! /var inodes 95%`.
+/// What is critical and has no row on screen, after the config error when
+/// there is one. The grid already shows its own problems in colour, so
+/// they are not repeated here. That leaves the inodes, which have no grid
+/// row (they would double the disk rows for a number that is nearly always
+/// low): `!! /var inodes 95%`, and the critical rows of a section whose
+/// column is not in `display.columns` (`!! nginx failed`). Rows folded into
+/// `+N more` are not listed: `max_rows` is the user's to size, and the
+/// summary takes their colour.
 fn alerts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
     let mut parts = Vec::new();
     if report.meta.config_error.is_some() {
@@ -433,16 +435,21 @@ fn alerts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
         parts.push(line);
     }
     let grid = [
-        SectionId::Disks,
-        SectionId::Memory,
-        SectionId::Services,
-        SectionId::Ports,
+        (SectionId::Disks, Column::Disks),
+        (SectionId::Memory, Column::Memory),
+        (SectionId::Services, Column::Services),
+        (SectionId::Ports, Column::Ports),
     ];
-    for section in grid.iter().filter_map(|id| report.section(*id)) {
+    for (id, column) in grid {
+        let Some(section) = report.section(id) else {
+            continue;
+        };
+        let shown = options.columns.contains(&column);
         for item in section.items.iter().filter(|i| i.status == Status::Crit) {
             let (what, value) = match &item.value {
-                Value::Usage { used, total } => ("", format_percent(*used, *total)),
                 Value::Inodes { used, total } => ("inodes ", format_percent(*used, *total)),
+                _ if shown => continue,
+                Value::Usage { used, total } => ("", format_percent(*used, *total)),
                 Value::State(state) => ("", state.as_str().to_owned()),
                 _ => continue,
             };
@@ -500,75 +507,84 @@ struct Block {
     align_right: bool,
 }
 
-/// The grid: each configured column with something to show, laid out in 3,
-/// 2 or 1 columns depending on the width. With fewer columns than blocks,
-/// block `i` goes under block `i - n` (SERVICES under DISKS in 2 columns).
+/// The grid: each configured column with something to show, as many side
+/// by side as the width allows, the others on further rows of blocks
+/// (SERVICES and PORTS under DISKS and MEMORY in 2 columns). Every row of
+/// blocks starts below the tallest block of the row above, so titles line up.
 fn grid_lines(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
     let blocks: Vec<Block> = options
         .columns
         .iter()
         .filter_map(|column| block(report, *column, options.charset))
         .collect();
-    if blocks.is_empty() {
+    let natural: Vec<usize> = blocks.iter().map(|b| natural_width(b, options)).collect();
+    let count = column_count(&natural, options.width);
+    if count == 0 {
         return Vec::new();
     }
-    let fits = if options.width >= 3 * COLUMN_WIDTH + 2 * GAP {
-        3
-    } else if options.width >= 2 * COLUMN_WIDTH + GAP {
-        2
-    } else {
-        1
-    };
-    let count = fits.min(blocks.len());
-    let mut columns: Vec<Vec<&Block>> = vec![Vec::new(); count];
-    for (index, block) in blocks.iter().enumerate() {
-        if let Some(column) = columns.get_mut(index % count) {
-            column.push(block);
-        }
-    }
-    let natural: Vec<usize> = columns
-        .iter()
-        .map(|c| {
-            c.iter()
-                .map(|b| natural_width(b, options))
-                .max()
-                .unwrap_or(0)
-        })
-        .collect();
-    let widths = share_width(&natural, options.width.saturating_sub(GAP * (count - 1)));
+    let widths = share_width(
+        &column_needs(&natural, count),
+        options.width.saturating_sub(GAP * (count - 1)),
+    );
     let mut starts = Vec::with_capacity(count);
     let mut start = 0;
     for width in &widths {
         starts.push(start);
         start += width + GAP;
     }
-    let columns: Vec<Vec<Line>> = columns
-        .iter()
-        .zip(&widths)
-        .map(|(blocks, width)| {
-            blocks
-                .iter()
-                .flat_map(|block| block_lines(block, *width, options))
-                .collect()
-        })
-        .collect();
-    let height = columns.iter().map(Vec::len).max().unwrap_or(0);
-    let mut lines = Vec::with_capacity(height);
-    for row in 0..height {
-        let cells: Vec<Option<&Line>> = columns.iter().map(|c| c.get(row)).collect();
-        // Padding only up to the last column with something on this row: no
-        // trailing spaces.
-        let last = cells.iter().rposition(Option::is_some).unwrap_or(0);
-        let mut line = Line::new();
-        for (cell, start) in cells.into_iter().zip(&starts).take(last + 1) {
-            line.pad_to(*start);
-            if let Some(cell) = cell {
-                line.append(cell.clone());
+    let mut lines = Vec::new();
+    for row in blocks.chunks(count) {
+        let columns: Vec<Vec<Line>> = row
+            .iter()
+            .zip(&widths)
+            .map(|(block, width)| block_lines(block, *width, options))
+            .collect();
+        let height = columns.iter().map(Vec::len).max().unwrap_or(0);
+        for index in 0..height {
+            let cells: Vec<Option<&Line>> = columns.iter().map(|c| c.get(index)).collect();
+            // Padding only up to the last column with something on this line:
+            // no trailing spaces.
+            let last = cells.iter().rposition(Option::is_some).unwrap_or(0);
+            let mut line = Line::new();
+            for (cell, start) in cells.into_iter().zip(&starts).take(last + 1) {
+                line.pad_to(*start);
+                if let Some(cell) = cell {
+                    line.append(cell.clone());
+                }
             }
+            lines.push(line);
         }
-        lines.push(line);
     }
     lines
+}
+
+/// How many blocks go side by side, for blocks that would like `natural`
+/// cells each: the most that fit, either in fixed 32-cell columns (labels
+/// may then be cut) or at their natural width. Rows of blocks are kept even:
+/// 4 blocks go 4, 2 + 2 or 1 per row, never 3 + 1. 0 when there is no block.
+fn column_count(natural: &[usize], width: usize) -> usize {
+    let blocks = natural.len();
+    (1..=blocks)
+        .rev()
+        .filter(|&count| blocks.div_ceil(blocks.div_ceil(count)) == count)
+        .find(|&count| {
+            let gaps = GAP * (count - 1);
+            width >= count * COLUMN_WIDTH + gaps
+                || column_needs(natural, count).iter().sum::<usize>() + gaps <= width
+        })
+        .unwrap_or(0)
+}
+
+/// The width each of `count` columns needs: the widest of its blocks, block
+/// `i` going to column `i % count`.
+fn column_needs(natural: &[usize], count: usize) -> Vec<usize> {
+    let mut needs = vec![0; count];
+    for (index, need) in natural.iter().enumerate() {
+        if let Some(column) = needs.get_mut(index % count.max(1)) {
+            *column = (*column).max(*need);
+        }
+    }
+    needs
 }
 
 /// Splits `room` cells between columns that would like `natural` cells
@@ -604,14 +620,34 @@ fn share_width(natural: &[usize], room: usize) -> Vec<usize> {
 }
 
 impl Block {
-    /// The rows replaced by `+N more` when there are more than `max_rows`:
-    /// the summary takes the place of the last row.
-    fn hidden(&self, max_rows: usize) -> Option<&[Row]> {
-        if self.rows.len() > max_rows {
-            self.rows.get(max_rows.saturating_sub(1)..)
-        } else {
-            None
+    /// The rows shown and the rows replaced by `+N more` (empty when all
+    /// fit), each in their original order. Past `max_rows` rows the summary
+    /// takes the place of the last row, and the rows kept are the worst ones
+    /// first: a problem is never hidden behind rows that are fine.
+    fn split(&self, max_rows: usize) -> (Vec<&Row>, Vec<&Row>) {
+        if self.rows.len() <= max_rows {
+            return (self.rows.iter().collect(), Vec::new());
         }
+        let mut order: Vec<usize> = (0..self.rows.len()).collect();
+        order.sort_by_key(|&i| {
+            let status = self.rows.get(i).map_or(Status::Ok, Row::status);
+            (std::cmp::Reverse(status), i)
+        });
+        let mut keep = vec![false; self.rows.len()];
+        for &i in order.iter().take(max_rows.saturating_sub(1)) {
+            if let Some(kept) = keep.get_mut(i) {
+                *kept = true;
+            }
+        }
+        let (mut shown, mut hidden) = (Vec::new(), Vec::new());
+        for (row, kept) in self.rows.iter().zip(keep) {
+            if kept {
+                shown.push(row);
+            } else {
+                hidden.push(row);
+            }
+        }
+        (shown, hidden)
     }
 
     /// The label and value of each row that has them.
@@ -653,28 +689,29 @@ fn block(report: &Report, column: Column, charset: OutputCharset) -> Option<Bloc
             })
         }
         Column::Services => {
-            let services = shown(SectionId::Services);
-            let ports = shown(SectionId::Ports);
-            let (icon, title) = if services.is_some() {
-                (Icon::Services, "SERVICES")
-            } else {
-                (Icon::Ports, "PORTS")
-            };
-            let sections: Vec<&Section> = [services, ports].into_iter().flatten().collect();
-            if sections.is_empty() {
-                return None;
-            }
-            Some(Block {
-                icon,
-                title,
-                status: Status::worst(sections.iter().map(|s| s.status)),
-                rows: sections
-                    .iter()
-                    .flat_map(|s| state_rows(s, charset))
-                    .collect(),
-                align_right: true,
-            })
+            let section = shown(SectionId::Services)?;
+            Some(state_block(Icon::Services, "SERVICES", section, charset))
         }
+        Column::Ports => {
+            let section = shown(SectionId::Ports)?;
+            Some(state_block(Icon::Ports, "PORTS", section, charset))
+        }
+    }
+}
+
+/// A column of state rows (services, ports).
+fn state_block(
+    icon: Icon,
+    title: &'static str,
+    section: &Section,
+    charset: OutputCharset,
+) -> Block {
+    Block {
+        icon,
+        title,
+        status: section.status,
+        rows: state_rows(section, charset),
+        align_right: true,
     }
 }
 
@@ -846,15 +883,18 @@ fn natural_width(block: &Block, options: &TextOptions<'_>) -> usize {
         .max()
         .unwrap_or(0);
     let title = options.glyphs.prefix(block.icon).chars().count() + block.title.len();
-    let more = block
-        .hidden(options.max_rows)
-        .map_or(0, |hidden| more_text(hidden.len()).len());
+    let (_, hidden) = block.split(options.max_rows);
+    let more = if hidden.is_empty() {
+        0
+    } else {
+        more_text(hidden.len()).len()
+    };
     pairs.max(free).max(title).max(more)
 }
 
 /// The title line and the rows of `block`, each at most `width` cells.
 /// Past `max_rows` rows, the last shown row is `+N more`, in the colour of
-/// the worst hidden row.
+/// the worst hidden row (see [`Block::split`]).
 fn block_lines(block: &Block, width: usize, options: &TextOptions<'_>) -> Vec<Line> {
     let mut title = Line::new();
     title
@@ -863,10 +903,9 @@ fn block_lines(block: &Block, width: usize, options: &TextOptions<'_>) -> Vec<Li
     title.fit(width);
 
     let layout = Layout::new(block, width);
-    let hidden = block.hidden(options.max_rows);
-    let shown = block.rows.len() - hidden.map_or(0, <[Row]>::len);
+    let (shown, hidden) = block.split(options.max_rows);
     let mut lines = vec![title];
-    for row in block.rows.iter().take(shown) {
+    for row in shown {
         let mut line = match row {
             Row::Free(line, _) => line.clone(),
             Row::Pair {
@@ -903,8 +942,8 @@ fn block_lines(block: &Block, width: usize, options: &TextOptions<'_>) -> Vec<Li
         line.fit(width);
         lines.push(line);
     }
-    if let Some(hidden) = hidden {
-        let worst = Status::worst(hidden.iter().map(Row::status));
+    if !hidden.is_empty() {
+        let worst = Status::worst(hidden.iter().map(|row| row.status()));
         let text = more_text(hidden.len());
         let mut line = Line::new();
         if worst == Status::Ok {
@@ -1108,12 +1147,10 @@ mod tests {
             "\
 raspberrypi  Debian GNU/Linux 13 (trixie)  6.12.20-v8 aarch64  up 19d 0h26m     Tue 24 Nov 10:26 CET
 net eth0 192.0.2.4 2001:db8::4  users 1 (2 sessions)  procs 131  load 0.12 0.08 0.05 /4
-!! /home 91%   !! httpd inactive   !! 80/tcp closed
-DISKS                             MEMORY                            SERVICES
-/         [#######---]  67%  38G  ram  [###-------]  32% 1.2G/3.8G  sshd     running
-/home     [#########-]  91% 4.0G  swap [----------]   1% 1.0M/100M  httpd   inactive
-/boot/efi [#---------]  13% 222M  cache 1.1G  buffers 28M           22/tcp listening
-                                                                    80/tcp    closed
+DISKS                             MEMORY                            SERVICES        PORTS
+/         [#######---]  67%  38G  ram  [###-------]  32% 1.2G/3.8G  sshd   running  22/tcp listening
+/home     [#########-]  91% 4.0G  swap [----------]   1% 1.0M/100M  httpd inactive  80/tcp    closed
+/boot/efi [#---------]  13% 222M  cache 1.1G  buffers 28M
 "
         );
     }
@@ -1121,24 +1158,48 @@ DISKS                             MEMORY                            SERVICES
     #[test]
     fn narrow_screens_use_two_then_one_column() {
         let report = report();
+        // 4 blocks never go 3 + 1: 2 rows of 2, titles lined up.
         let two = plain(&report, 80);
-        // SERVICES goes under DISKS.
         assert!(
-            two.contains("\nDISKS                             MEMORY\n"),
-            "{two}"
-        );
-        assert!(
-            two.contains(
-                "\n/boot/efi [#---------]  13% 222M  cache 1.1G  buffers 28M\nSERVICES\nsshd "
+            two.ends_with(
+                "\
+DISKS                             MEMORY
+/         [#######---]  67%  38G  ram  [###-------]  32% 1.2G/3.8G
+/home     [#########-]  91% 4.0G  swap [----------]   1% 1.0M/100M
+/boot/efi [#---------]  13% 222M  cache 1.1G  buffers 28M
+SERVICES                          PORTS
+sshd   running                    22/tcp listening
+httpd inactive                    80/tcp    closed
+"
             ),
             "{two}"
         );
         let one = plain(&report, 60);
         let titles: Vec<&str> = one
             .lines()
-            .filter(|l| ["DISKS", "MEMORY", "SERVICES"].contains(l))
+            .filter(|l| ["DISKS", "MEMORY", "SERVICES", "PORTS"].contains(l))
             .collect();
-        assert_eq!(titles, ["DISKS", "MEMORY", "SERVICES"], "{one}");
+        assert_eq!(titles, ["DISKS", "MEMORY", "SERVICES", "PORTS"], "{one}");
+    }
+
+    #[test]
+    fn columns_go_side_by_side_when_their_content_fits() {
+        // Short labels: 4 columns from 100 cells, below the 4 x 32 + 6 of
+        // fixed columns.
+        let report = report();
+        let out = plain(&report, 100);
+        assert!(out.contains("  SERVICES        PORTS\n"), "{out}");
+        let out = plain(&report, 99);
+        assert!(out.contains("\nSERVICES  "), "{out}");
+        // 3 blocks in 2 columns: the third goes under the first.
+        let mut report = self::report();
+        section_mut(&mut report, SectionId::Ports).items.clear();
+        let out = plain(&report, 80);
+        assert!(out.contains("\nDISKS   "), "{out}");
+        assert!(
+            out.ends_with("\nSERVICES\nsshd   running\nhttpd inactive\n"),
+            "{out}"
+        );
     }
 
     #[test]
@@ -1149,11 +1210,14 @@ DISKS                             MEMORY                            SERVICES
         section_mut(&mut report, SectionId::Ports).items.clear();
         let out = plain(&report, 100);
         assert!(!out.contains("SERVICES") && !out.contains("PORTS"), "{out}");
-        // Only ports watched: the column is titled after them.
+        // Only ports watched: no SERVICES column, the PORTS one is shown.
         let mut report = self::report();
         section_mut(&mut report, SectionId::Services).items.clear();
         let out = plain(&report, 100);
-        assert!(out.contains("  PORTS\n"), "{out}");
+        assert!(
+            !out.contains("SERVICES") && out.contains("  PORTS\n"),
+            "{out}"
+        );
         assert!(out.contains("  22/tcp listening\n"), "{out}");
         // A section that failed is shown, as unknown.
         let mut report = self::report();
@@ -1182,13 +1246,24 @@ DISKS                             MEMORY                            SERVICES
             .map(|l| l.get(..32).unwrap_or(l).trim_end())
             .collect();
         assert_eq!(rows.len(), 8, "{out}");
-        assert_eq!(rows.get(6), Some(&"/srv/6    [###-------]  25% 4.0G"));
+        // The full disk, last in the list, is kept rather than hidden: the
+        // rows summarised are the ones that are fine.
+        assert_eq!(rows.get(5), Some(&"/srv/5    [###-------]  25% 4.0G"));
+        assert_eq!(rows.get(6), Some(&"/srv/full [##########] 100% 4.0G"));
         assert_eq!(rows.get(7), Some(&"+6 more"));
-        // The hidden full disk still makes the summary red, and the alert
-        // line names it.
+        let coloured = text(&report, 100, Icons::Ascii, true);
+        assert!(coloured.contains("\n+6 more"), "{coloured}");
+        // Shown in its column: not repeated in the alert line.
+        assert!(!out.contains("!!"), "{out}");
+        // More problems than rows: the summary takes the colour of the worst
+        // hidden one.
+        let disks = section_mut(&mut report, SectionId::Disks);
+        for item in &mut disks.items {
+            item.value = usage(4 * GIB, 4 * GIB);
+        }
+        crate::eval::evaluate(&mut report.sections, &Thresholds::default());
         let coloured = text(&report, 100, Icons::Ascii, true);
         assert!(coloured.contains("\x1b[31m+6 more\x1b[0m"), "{coloured}");
-        assert!(out.contains("!! /srv/full 100%"), "{out}");
         // One row allowed: only the summary.
         let display = Display::default();
         let one_row = render(
@@ -1210,7 +1285,9 @@ DISKS                             MEMORY                            SERVICES
     #[test]
     fn long_labels_are_cut_in_the_middle() {
         // B14: a long mount point used to push its row out of alignment.
+        // Without ports, 3 columns at 100: the disks get a third of the width.
         let mut report = report();
+        section_mut(&mut report, SectionId::Ports).items.clear();
         section_mut(&mut report, SectionId::Disks).items = vec![
             Item::new("/", usage(GIB, 4 * GIB)),
             Item::new(
@@ -1222,10 +1299,10 @@ DISKS                             MEMORY                            SERVICES
         let rows: Vec<&str> = out.lines().filter(|l| l.contains("25%")).collect();
         assert_eq!(rows.len(), 2, "{out}");
         for row in &rows {
-            assert_eq!(row.find('['), Some(26), "{row}");
+            assert_eq!(row.find('['), Some(28), "{row}");
             assert!(row.chars().count() <= 100, "{row}");
         }
-        assert!(out.contains("\n/var/lib/doc~bcdef/merged [###"), "{out}");
+        assert!(out.contains("\n/var/lib/dock~abcdef/merged [###"), "{out}");
     }
 
     #[test]
@@ -1242,10 +1319,38 @@ DISKS                             MEMORY                            SERVICES
             out.contains("\n!! config error (motd-rs --check-config)\n"),
             "{out}"
         );
-        // Alerts flow onto more lines instead of being cut.
-        let out = plain(&self::report(), 40);
+    }
+
+    #[test]
+    fn alert_line_holds_only_what_the_grid_does_not_show() {
+        // /home 91%, httpd inactive and 80/tcp closed are red in their
+        // columns: not repeated above them.
+        let out = plain(&report(), 100);
+        assert!(!out.contains("!!"), "{out}");
+        // Without their columns, the alert line is the only place left.
+        let only_memory = |width| {
+            render(
+                &report(),
+                &TextOptions {
+                    width,
+                    max_rows: 8,
+                    header: &[HeaderItem::Alerts],
+                    columns: &[Column::Memory],
+                    glyphs: Glyphs::new(Icons::Ascii, OutputCharset::Utf8),
+                    palette: Palette::new(false),
+                    charset: OutputCharset::Utf8,
+                },
+            )
+        };
+        let out = only_memory(100);
         assert!(
-            out.contains("\n!! /home 91%   !! httpd inactive\n!! 80/tcp closed\n"),
+            out.starts_with("!! /home 91%   !! httpd inactive   !! 80/tcp closed\nMEMORY\n"),
+            "{out}"
+        );
+        // Alerts flow onto more lines instead of being cut.
+        let out = only_memory(40);
+        assert!(
+            out.starts_with("!! /home 91%   !! httpd inactive\n!! 80/tcp closed\n"),
             "{out}"
         );
     }
@@ -1281,7 +1386,7 @@ DISKS                             MEMORY                            SERVICES
         }
         crate::eval::evaluate(&mut report.sections, &Thresholds::default());
         let out = plain(&report, 100);
-        assert!(out.contains("!! / inodes 95%   !! httpd"), "{out}");
+        assert!(out.contains("\n!! / inodes 95%\n"), "{out}");
         let mut grid = out.lines().skip_while(|l| !l.starts_with("DISKS"));
         assert!(grid.all(|l| !l.contains("inodes")), "{out}");
     }
@@ -1408,6 +1513,7 @@ DISKS                             MEMORY                            SERVICES
                             ("\u{f0a0} DISKS", "DISKS  "),
                             ("\u{f2db} MEMORY", "MEMORY  "),
                             ("\u{f085} SERVICES", "SERVICES  "),
+                            ("\u{f1e6} PORTS", "PORTS  "),
                         ] {
                             l = l.replace(glyph, word);
                         }

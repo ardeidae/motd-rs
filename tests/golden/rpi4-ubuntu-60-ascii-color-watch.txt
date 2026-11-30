@@ -2,7 +2,6 @@ rpi4-ubuntu  Ubuntu 24.04.4 LTS  6.8.0-1057-raspi aarch64
 up 158d 17h47m                          Wed 25 Nov 14:01 CET
 net eth0 192.0.2.1  users 1 (2 sessions)  procs 98
 load [32m1.56 2.67 3.05[0m /4
-[31m!! [0mmultipathd [31minactive[0m   [31m!! [0m80/tcp [31mclosed[0m
 [32mDISKS[0m
 /              [[32m##[0m[2m--------[0m]  [32m23%[0m 211G
 /boot/firmware [[32m####[0m[2m------[0m]  [32m38%[0m 504M
@@ -16,6 +15,7 @@ apparmor      [32mexited[0m
 multipathd  [31minactive[0m
 nginx      [33mnot-found[0m
 containerd   [32mrunning[0m
-22/tcp     [32mlistening[0m
-80/tcp        [31mclosed[0m
-+2 more
+[31mPORTS[0m
+22/tcp   [32mlistening[0m
+80/tcp      [31mclosed[0m
+6443/tcp [32mlistening[0m

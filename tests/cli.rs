@@ -370,22 +370,27 @@ fn watched_services_column() {
 }
 
 #[test]
-fn problems_are_repeated_in_the_alert_line() {
-    let dir = scratch("alerts");
-    let config = dir.join("config.toml");
-    std::fs::write(
-        &config,
-        "[services]\nwatch = [\"ssh\", \"process:nginx\"]\n[ports]\nwatch = [\"80/tcp\"]\n",
-    )
-    .unwrap();
-    let out = run(&[
-        "--sysroot",
-        &fixture("rpi4-ubuntu"),
-        "--config",
-        config.to_str().unwrap(),
-    ]);
-    std::fs::remove_dir_all(&dir).unwrap();
-    let text = String::from_utf8(out.stdout).unwrap();
+fn alert_line_holds_problems_without_a_column() {
+    let watch = "[services]\nwatch = [\"ssh\", \"process:nginx\"]\n[ports]\nwatch = [\"80/tcp\"]\n";
+    let render = |extra: &str| {
+        let dir = scratch("alerts");
+        let config = dir.join("config.toml");
+        std::fs::write(&config, format!("{extra}{watch}")).unwrap();
+        let out = run(&[
+            "--sysroot",
+            &fixture("rpi4-ubuntu"),
+            "--config",
+            config.to_str().unwrap(),
+        ]);
+        std::fs::remove_dir_all(&dir).unwrap();
+        String::from_utf8(out.stdout).unwrap()
+    };
+    // Shown in their columns: not repeated above them.
+    let text = render("");
+    assert!(!text.contains("!!"), "{text}");
+    assert!(text.contains("nginx inactive"), "{text}");
+    // Their columns left out: the alert line is where they show.
+    let text = render("[display]\ncolumns = [\"disks\", \"memory\"]\n");
     assert_eq!(
         text.lines().nth(2),
         Some("!! nginx inactive   !! 80/tcp closed"),

@@ -2,9 +2,7 @@ rhel8  AlmaLinux 8.10 (Cerulean Leopard)
 4.18.0-553.el8_10.x86_64 x86_64  up 0m  Mon 30 Nov 08:33 EST
 net enp0s3 192.0.2.15  users 1  procs 109
 load [32m1.27 0.43 0.15[0m /4
-[32mDISKS[0m
-/ [[32m##[0m[2m--------[0m]  [32m21%[0m  26G
-[32mMEMORY[0m
-ram  [[32m###[0m[2m-------[0m]  [32m26%[0m 926M/3.6G
-swap [[2m----------[0m]   [32m0%[0m   0B/3.0G
-cache 682M  buffers 3.2M
+[32mDISKS[0m                     [32mMEMORY[0m
+/ [[32m##[0m[2m--------[0m]  [32m21%[0m  26G  ram  [[32m###[0m[2m-------[0m]  [32m26%[0m 926M/3.6G
+                          swap [[2m----------[0m]   [32m0%[0m   0B/3.0G
+                          cache 682M  buffers 3.2M
