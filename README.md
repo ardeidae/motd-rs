@@ -11,12 +11,9 @@ the day.
 
 <sub>A captured Raspberry Pi 4 (anonymised), rendered by the test suite at 120 columns with `--icons nerd`.</sub>
 
-<details>
-<summary>The same machine with the default ASCII icons, for terminals without a Nerd Font</summary>
-
 ![motd-rs output in ASCII mode: the icons are replaced by words and the alert marker by !!](.github/screenshot-ascii.svg)
 
-</details>
+<sub>The same machine with the default ASCII icons, for terminals without a Nerd Font.</sub>
 
 > **Status: early development.** The output format and the configuration
 > keys can still change.
