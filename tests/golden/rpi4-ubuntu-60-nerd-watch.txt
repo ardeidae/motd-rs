@@ -2,7 +2,7 @@ rpi4-ubuntu  Ubuntu 24.04.4 LTS  6.8.0-1057-raspi aarch64
 up 158d 17h47m                          Wed 25 Nov 14:01 CET
  eth0 192.0.2.1   1 (2 sessions)   98
  1.56 2.67 3.05 /4
- systemd-machine-id-commit inactive    80/tcp closed
+ multipathd inactive    80/tcp closed
  DISKS
 /              [##--------]  23% 211G
 /boot/firmware [####------]  38% 504M
@@ -11,11 +11,11 @@ ram  [#####-----]  55% 4.2G/7.6G
 swap none
 cache 3.1G  buffers 244M
  SERVICES
-ssh                         running
-apparmor                     exited
-systemd-machine-id-commit  inactive
-nginx                     not-found
-containerd                  running
-22/tcp                    listening
-80/tcp                       closed
+ssh          running
+apparmor      exited
+multipathd  inactive
+nginx      not-found
+containerd   running
+22/tcp     listening
+80/tcp        closed
 +2 more
