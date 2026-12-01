@@ -1,0 +1,8 @@
+Personalities : [raid1] 
+md1 : active raid1 loop5[0]
+      523264 blocks super 1.2 [2/1] [U_]
+      
+md0 : active raid1 loop4[1] loop3[0]
+      261120 blocks super 1.2 [2/2] [UU]
+      
+unused devices: <none>

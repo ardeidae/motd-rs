@@ -1,0 +1,23 @@
+server  Ubuntu 26.04.1 LTS  7.0.0-44-generic x86_64  up 4m                      Tue 01 Dec 17:28 UTC
+net enp0s3 192.0.2.15  users 1  procs 37  load [32m0.05 0.17 0.08[0m /4
+[31m!! [0m/srv/cache-vignettes inodes [31m98%[0m
+[31mDISKS[0m                                                               [32mMEMORY[0m
+/                                           [[32m###[0m[2m-------[0m]  [32m33%[0m  23G  ram  [[32m##[0m[2m--------[0m]  [32m17%[0m 563M/3.3G
+/mnt/nfs                                    [[32m###[0m[2m-------[0m]  [32m33%[0m  23G  swap [[2m----------[0m]   [32m0%[0m   0B/3.8G
+/srv/Donnees partagees                      [[2m----------[0m]   [32m1%[0m 206M  cache 930M  buffers 39M
+/srv/archives/projets~re-version-definitive [[33m#########[0m[2m-[0m]  [33m89%[0m  95M
+/srv/btrfs/data                             [[2m----------[0m]   [32m2%[0m 437M
+/srv/cache-vignettes                        [[2m----------[0m]   [32m1%[0m  55M
+/srv/raid                                   [[2m----------[0m]   [32m1%[0m 205M
+/srv/sauvegardes                            [[32m#[0m[2m---------[0m]   [32m8%[0m 447M
+/srv/zfs/projets                            [[2m----------[0m]   [32m1%[0m 352M
+/srv/zfs/utilisateurs                       [[2m----------[0m]   [32m1%[0m 352M
+[31mSERVICES[0m                                                            [31mPORTS[0m
+nginx                                                      [32mrunning[0m  22/tcp   [32mlistening[0m
+nfs-server                                                  [32mexited[0m  80/tcp   [32mlistening[0m
+sauvegarde-nocturne                                         [31mfailed[0m  2049/tcp [32mlistening[0m
+app-worker@1                                                [31mfailed[0m  443/tcp     [31mclosed[0m
+app-worker@2                                                [31mfailed[0m
+mnt-archives.mount                                          [31mfailed[0m
+agent-supervision                                         [31minactive[0m
+collecte-des-indicateurs-de-~ormance-du-serveur-principal  [32mrunning[0m

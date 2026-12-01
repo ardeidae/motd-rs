@@ -1,0 +1,12 @@
+server  Ubuntu 26.04.1 LTS  7.0.0-44-generic x86_64  up 4m                      Tue 01 Dec 17:28 UTC
+net enp0s3 192.0.2.15  users 1  procs 37  load 0.05 0.17 0.08 /4
+!! /srv/cache-vignettes inodes 98%
+DISKS                                                               MEMORY
+/                                           [###-------]  33%  23G  ram  [##--------]  17% 563M/3.3G
+/srv/Donnees partagees                      [----------]   1% 206M  swap [----------]   0%   0B/3.8G
+/srv/archives/projets~re-version-definitive [#########-]  89%  95M  cache 930M  buffers 39M
+/srv/btrfs/data                             [----------]   2% 437M
+/srv/cache-vignettes                        [----------]   1%  55M
+/srv/raid                                   [----------]   1% 205M
+/srv/sauvegardes                            [#---------]   8% 447M
++2 more

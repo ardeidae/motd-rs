@@ -1,0 +1,25 @@
+# Config for the extra "-watch" golden files of this machine. Covers failed
+# units of three kinds (a service, two instances of a template, a .mount), a
+# unit stuck in auto-restart, a running unit with a very long name, non-ASCII
+# unit descriptions, and the NFS mount, which is hidden unless network
+# filesystems are included. max_rows is raised so that every disk row is
+# shown (the ZFS datasets would otherwise be "+2 more").
+
+[disks]
+include_network = true
+max_rows = 12
+
+[services]
+watch = [
+  "nginx",
+  "nfs-server",
+  "sauvegarde-nocturne",
+  "app-worker@1",
+  "app-worker@2",
+  "mnt-archives.mount",
+  "agent-supervision",
+  "collecte-des-indicateurs-de-performance-du-serveur-principal",
+]
+
+[ports]
+watch = ["22/tcp", "80/tcp", "2049/tcp", "443/tcp"]
