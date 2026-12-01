@@ -25,6 +25,11 @@ const HEADER_SEP: usize = 2;
 const ALERT_SEP: usize = 3;
 /// A label gets at least this many cells before the bar is given up for it.
 const MIN_LABEL: usize = 6;
+/// The most cells a label asks for when its block shares the line with
+/// others: one 80-character mount point would otherwise take most of a wide
+/// screen and push the next column to the right edge. Longer labels are cut
+/// in the middle, unless their block is alone on its line.
+const MAX_LABEL: usize = 40;
 /// Width of `100%`.
 const PERCENT_WIDTH: usize = 4;
 /// Width of a [`format_size`] value.
@@ -525,10 +530,16 @@ fn grid_lines(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
     if count == 0 {
         return Vec::new();
     }
-    let widths = share_width(
-        &column_needs(&natural, count),
-        options.width.saturating_sub(GAP * (count - 1)),
-    );
+    // A single column has the line to itself: no label needs to be capped
+    // for a neighbour's sake.
+    let widths = if count == 1 {
+        vec![options.width]
+    } else {
+        share_width(
+            &column_needs(&natural, count),
+            options.width.saturating_sub(GAP * (count - 1)),
+        )
+    };
     let mut starts = Vec::with_capacity(count);
     let mut start = 0;
     for width in &widths {
@@ -877,7 +888,7 @@ impl Layout {
 fn natural_width(block: &Block, options: &TextOptions<'_>) -> usize {
     let layout = Layout::new(block, usize::MAX);
     let pairs = if block.pairs().next().is_some() {
-        layout.label_width + 1 + layout.value_width
+        layout.label_width.min(MAX_LABEL) + 1 + layout.value_width
     } else {
         0
     };
@@ -1334,6 +1345,31 @@ httpd inactive                    80/tcp    closed
             assert!(row.chars().count() <= 100, "{row}");
         }
         assert!(out.contains("\n/var/lib/dock~abcdef/merged [###"), "{out}");
+    }
+
+    #[test]
+    fn one_long_label_does_not_take_the_line() {
+        // An 80-character mount point used to make DISKS ~110 cells wide at
+        // 140 columns, pushing MEMORY to the right edge.
+        let long = format!("/srv/{}", "a".repeat(75));
+        let mut report = report();
+        section_mut(&mut report, SectionId::Services).items.clear();
+        section_mut(&mut report, SectionId::Ports).items.clear();
+        section_mut(&mut report, SectionId::Disks).items = vec![
+            Item::new("/", usage(GIB, 4 * GIB)),
+            Item::new(long.as_str(), usage(GIB, 4 * GIB)),
+        ];
+        let out = plain(&report, 140);
+        let title = out.lines().find(|l| l.starts_with("DISKS")).unwrap_or("");
+        assert_eq!(
+            title.find("MEMORY"),
+            Some(MAX_LABEL + 1 + usage_width(false, true) + GAP),
+            "{out}"
+        );
+        // Alone on its line, the block still shows the whole label.
+        section_mut(&mut report, SectionId::Memory).items.clear();
+        let out = plain(&report, 140);
+        assert!(out.contains(&format!("\n{long} [###")), "{out}");
     }
 
     #[test]
