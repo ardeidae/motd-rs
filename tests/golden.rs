@@ -90,6 +90,15 @@ fn cases() -> Vec<Case> {
 /// Renders a case as text. Nerd mode needs a UTF-8 output; ASCII mode is
 /// rendered with the ASCII charset, so its whole output must be 7-bit.
 fn render(case: &Case, width: u16, icons: Icons, color: bool) -> String {
+    let charset = match icons {
+        Icons::Nerd => Charset::Utf8,
+        Icons::Ascii => Charset::Ascii,
+    };
+    render_with(case, width, icons, charset, color)
+}
+
+/// Renders a case with an explicit output charset.
+fn render_with(case: &Case, width: u16, icons: Icons, charset: Charset, color: bool) -> String {
     let options = Options {
         sysroot: Sysroot::new(manifest_dir().join("tests/fixtures").join(&case.machine)),
         config: Some(case.config.clone()),
@@ -101,10 +110,7 @@ fn render(case: &Case, width: u16, icons: Icons, color: bool) -> String {
             } else {
                 ColorMode::Never
             }),
-            charset: Some(match icons {
-                Icons::Nerd => Charset::Utf8,
-                Icons::Ascii => Charset::Ascii,
-            }),
+            charset: Some(charset),
         },
         // The fakes answer at once, but the test threads share the CPU: a
         // collector must never time out here.
@@ -283,11 +289,13 @@ fn layout_invariants_at_every_width() {
 #[test]
 fn nerd_mode_keeps_the_ascii_grid() {
     // Only the icons differ: the column titles and header labels change,
-    // the grid rows below the titles stay byte for byte the same.
+    // the grid rows below the titles stay byte for byte the same. Both are
+    // rendered in UTF-8: the ASCII charset also transliterates system strings
+    // (`é` -> `e`), which is not an icon change.
     for case in cases() {
         for width in GOLDEN_WIDTHS {
-            let ascii = render(&case, width, Icons::Ascii, false);
-            let nerd = render(&case, width, Icons::Nerd, false);
+            let ascii = render_with(&case, width, Icons::Ascii, Charset::Utf8, false);
+            let nerd = render_with(&case, width, Icons::Nerd, Charset::Utf8, false);
             let grid = |text: &str| -> Vec<String> {
                 text.lines()
                     .skip_while(|line| titles_in(line) == 0)
