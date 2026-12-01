@@ -13,7 +13,7 @@
 use std::fmt::Write as _;
 use std::net::IpAddr;
 
-use crate::model::{Host, Item, Meta, Report, Section, Value, usage_percent};
+use crate::model::{Host, Item, Meta, Report, Section, Value, pressure_percent, usage_percent};
 
 /// Version of the document's shape. Raised when a key is removed, renamed or
 /// changes meaning; adding a key keeps the version, so readers must ignore
@@ -120,6 +120,16 @@ fn item(out: &mut String, item: &Item) {
             } else {
                 let _ = write!(out, "{cpus}");
             }
+        }
+        Value::Pressure { some_avg10 } => {
+            // Exact, like the load: two decimals kept as hundredths.
+            let _ = write!(
+                out,
+                "\"pressure\",\"avg10\":{}.{:02},\"percent\":{}",
+                some_avg10 / 100,
+                some_avg10 % 100,
+                pressure_percent(*some_avg10)
+            );
         }
         Value::Count(count) => {
             let _ = write!(out, "\"count\",\"count\":{count}");

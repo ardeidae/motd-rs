@@ -25,6 +25,7 @@ pub mod load;
 pub mod memory;
 pub mod network;
 pub mod ports;
+pub mod pressure;
 pub mod services;
 pub mod users;
 

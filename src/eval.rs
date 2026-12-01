@@ -2,7 +2,9 @@
 //! report raw facts and renderers only show the status decided here.
 
 use crate::config::{Levels, Thresholds};
-use crate::model::{Section, SectionId, ServiceState, Status, Value, memory_items, usage_percent};
+use crate::model::{
+    Section, SectionId, ServiceState, Status, Value, memory_items, pressure_percent, usage_percent,
+};
 
 /// Which load average decides the status: the 5-minute one. The 1-minute
 /// average reacts to short bursts (the login itself makes one), and the
@@ -40,6 +42,13 @@ fn judge(
         }
         (SectionId::Disks, _, &Value::Usage { used, total }) => usage(used, total, thresholds.disk),
         (_, _, &Value::Inodes { used, total }) => usage(used, total, thresholds.inodes),
+        (_, _, &Value::Pressure { some_avg10 }) => Some(level(
+            pressure_percent(some_avg10),
+            &Levels {
+                warn: u32::from(thresholds.pressure.warn),
+                crit: u32::from(thresholds.pressure.crit),
+            },
+        )),
         (_, _, &Value::State(state)) => Some(watched(state)),
         _ => None,
     }
@@ -150,6 +159,29 @@ mod tests {
         assert_eq!(usage(u64::MAX, u64::MAX, l), Some(Status::Crit));
         assert_eq!(usage(0, 0, l), None, "nothing to fill");
         assert_eq!(usage(0, 1, Levels { warn: 0, crit: 0 }), Some(Status::Crit));
+    }
+
+    #[test]
+    fn pressure_is_the_rounded_up_percent_against_its_levels() {
+        let thresholds = Thresholds {
+            pressure: Levels { warn: 10, crit: 25 },
+            ..Thresholds::default()
+        };
+        let judge = |some_avg10| {
+            judge(
+                SectionId::Pressure,
+                "cpu",
+                &Value::Pressure { some_avg10 },
+                &thresholds,
+            )
+        };
+        assert_eq!(judge(0), Some(Status::Ok));
+        assert_eq!(judge(900), Some(Status::Ok), "9.00 %");
+        assert_eq!(judge(901), Some(Status::Warn), "9.01 % shows 10");
+        // rpi4-ubuntu's CPU: 14.68 %.
+        assert_eq!(judge(1468), Some(Status::Warn));
+        assert_eq!(judge(2401), Some(Status::Crit), "24.01 % shows 25");
+        assert_eq!(judge(10_000), Some(Status::Crit));
     }
 
     #[test]

@@ -1,5 +1,5 @@
 server  Ubuntu 26.04.1 LTS  7.0.0-44-generic x86_64  up 4m                      Tue 01 Dec 17:28 UTC
-net enp0s3 192.0.2.15  users 1  procs 37  load [32m0.05 0.17 0.08[0m /4
+net enp0s3 192.0.2.15  users 1  procs 37  load [32m0.05 0.17 0.08[0m /4  psi cpu [32m0%[0m mem [32m0%[0m io [32m0%[0m
 [31m!! [0m/srv/cache-vignettes inodes [31m98%[0m
 [31mDISKS[0m                                                            [32mMEMORY[0m
 /                                        [[32m###[0m[2m-------[0m]  [32m33%[0m  23G  ram  [[32m##[0m[2m--------[0m]  [32m17%[0m 563M/3.3G

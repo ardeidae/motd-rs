@@ -1,6 +1,7 @@
 container  Debian GNU/Linux 11 (bullseye)
 6.8.0-149-generic x86_64  up 18h24m     Wed 25 Nov 12:35 UTC
 net eth0 192.0.2.5  procs 1  load 5.60 4.84 4.08 /20
+psi cpu 1% mem 0% io 76%
 DISKS                     MEMORY
 / [########--]  81%  20G  ram  [#####-----]  54%   12G/23G
                           swap [##--------]  18%  6.9G/40G

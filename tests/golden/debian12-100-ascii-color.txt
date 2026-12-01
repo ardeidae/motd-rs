@@ -1,6 +1,7 @@
 debian12  Debian GNU/Linux 12 (bookworm)  6.1.0-50-cloud-amd64 x86_64  up 143d 23h42m
                                                                                 Mon 30 Nov 12:58 CET
 net ens3 192.0.2.23 2001:db8:1::9620  users 1  procs 38  load [32m0.00 0.00 0.00[0m /1
+psi cpu [32m1%[0m mem [32m0%[0m io [32m0%[0m
 [32mDISKS[0m                     [32mMEMORY[0m
 / [[32m####[0m[2m------[0m]  [32m39%[0m  38G  ram  [[32m####[0m[2m------[0m]  [32m37%[0m 703M/1.9G
                           swap none

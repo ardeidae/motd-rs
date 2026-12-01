@@ -7,7 +7,8 @@
 
 use crate::config::{Column, HeaderItem};
 use crate::model::{
-    Report, Section, SectionId, Status, Value, load_items, memory_items, users_items,
+    Report, Section, SectionId, Status, Value, load_items, memory_items, pressure_items,
+    pressure_percent, users_items,
 };
 
 use super::{
@@ -256,9 +257,10 @@ fn header_lines(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
             HeaderItem::Net => parts.extend(net_part(report, options)),
             HeaderItem::Users => parts.extend(users_part(report, options)),
             HeaderItem::Load => parts.extend(load_parts(report, options)),
+            HeaderItem::Pressure => parts.extend(pressure_part(report, options)),
             // No collector yet: nothing to show, like a machine without the
             // sensor.
-            HeaderItem::Temp | HeaderItem::Pressure => {}
+            HeaderItem::Temp => {}
         }
     }
     lines.extend(flow(parts, HEADER_SEP, options.width));
@@ -422,6 +424,40 @@ fn load_parts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
         }
     }
     vec![procs, load]
+}
+
+/// `psi cpu 15% mem 1% io 0%`, each percentage in the colour of its
+/// status. Nothing without PSI (no item): an old or RHEL kernel shows no
+/// empty part.
+fn pressure_part(report: &Report, options: &TextOptions<'_>) -> Option<Line> {
+    let section = report.section(SectionId::Pressure)?;
+    let mut line = Line::new();
+    line.icon(options.glyphs, Icon::Pressure, Style::Plain);
+    if section.error.is_some() {
+        line.unknown();
+        return Some(line);
+    }
+    if section.items.is_empty() {
+        return None;
+    }
+    for (index, item) in section.items.iter().enumerate() {
+        if index > 0 {
+            line.plain(" ");
+        }
+        // `memory` is the JSON key; `mem` keeps the part short.
+        let name = match item.label.as_str() {
+            pressure_items::MEMORY => "mem",
+            other => other,
+        };
+        line.plain(format!("{name} "));
+        match item.value {
+            Value::Pressure { some_avg10 } => {
+                line.status(item.status, format!("{}%", pressure_percent(some_avg10)))
+            }
+            _ => line.unknown(),
+        };
+    }
+    Some(line)
 }
 
 /// What is critical and has no row on screen, after the config error when
@@ -1476,6 +1512,46 @@ httpd inactive                    80/tcp    closed
                 "net eth0 192.0.2.4 2001:db8::4  users 1 (2 sessions)",
             ]
         );
+    }
+
+    #[test]
+    fn pressure_part_shows_rounded_up_percentages_in_their_colour() {
+        let pressure = |some_avg10| Value::Pressure { some_avg10 };
+        let mut sections = vec![Section::new(
+            SectionId::Pressure,
+            vec![
+                Item::new(pressure_items::CPU, pressure(1468)),
+                Item::new(pressure_items::MEMORY, Value::Missing),
+                Item::new(pressure_items::IO, pressure(1)),
+            ],
+        )];
+        crate::eval::evaluate(&mut sections, &Thresholds::default());
+        let mut report = report();
+        report.sections.extend(sections);
+        let out = plain(&report, 140);
+        assert_eq!(
+            out.lines().nth(1),
+            Some(
+                "net eth0 192.0.2.4 2001:db8::4  users 1 (2 sessions)  procs 131  \
+                 load 0.12 0.08 0.05 /4  psi cpu 15% mem ? io 1%"
+            ),
+            "{out}"
+        );
+        // 14.68 % is over the default warning level of 10: yellow.
+        let colour = text(&report, 140, Icons::Ascii, true);
+        assert!(colour.contains("psi cpu \x1b[33m15%\x1b[0m"), "{colour:?}");
+    }
+
+    #[test]
+    fn pressure_part_is_hidden_without_psi_and_unknown_when_failed() {
+        let mut report = report();
+        report
+            .sections
+            .push(Section::new(SectionId::Pressure, Vec::new()));
+        assert!(!plain(&report, 140).contains("psi"));
+        *section_mut(&mut report, SectionId::Pressure) =
+            Section::failed(SectionId::Pressure, "timeout");
+        assert!(plain(&report, 140).contains("  psi ?\n"));
     }
 
     #[test]

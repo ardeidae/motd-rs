@@ -106,6 +106,7 @@ pub fn run(options: &Options) -> Result<String, Error> {
     });
     let collectors: Vec<Box<dyn collect::Collector>> = vec![
         Box::new(collect::load::Load),
+        Box::new(collect::pressure::Pressure),
         Box::new(collect::memory::Memory),
         Box::new(collect::disks::Disks::new(&config.disks)),
         Box::new(collect::network::Network),

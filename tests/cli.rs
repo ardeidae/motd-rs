@@ -254,7 +254,7 @@ fn renders_captured_machines() {
         String::from_utf8(out.stdout).unwrap(),
         "\
 rpi4-ubuntu  Ubuntu 24.04.4 LTS  6.8.0-1057-raspi aarch64  up 158d 17h47m       Wed 25 Nov 14:01 CET
-net eth0 192.0.2.1  users 1 (2 sessions)  procs 98  load 1.56 2.67 3.05 /4
+net eth0 192.0.2.1  users 1 (2 sessions)  procs 98  load 1.56 2.67 3.05 /4  psi cpu 15% mem 0% io 1%
 DISKS                                  MEMORY
 /              [##--------]  23% 211G  ram  [#####-----]  55% 4.2G/7.6G
 /boot/firmware [####------]  38% 504M  swap none
@@ -267,7 +267,7 @@ DISKS                                  MEMORY
         String::from_utf8(out.stdout).unwrap(),
         "\
 container  Debian GNU/Linux 11 (bullseye)  6.8.0-149-generic x86_64  up 18h24m  Wed 25 Nov 12:35 UTC
-net eth0 192.0.2.5  procs 1  load 5.60 4.84 4.08 /20
+net eth0 192.0.2.5  procs 1  load 5.60 4.84 4.08 /20  psi cpu 1% mem 0% io 76%
 DISKS                     MEMORY
 / [########--]  81%  20G  ram  [#####-----]  54%   12G/23G
                           swap [##--------]  18%  6.9G/40G
@@ -481,8 +481,10 @@ fn without_timings(doc: &Json) -> Vec<(&str, &Json)> {
 fn json_output_of_captured_machines() {
     for (name, status) in [
         ("minimal", "unknown"),
-        ("container", "warn"),
-        ("rpi4-ubuntu", "ok"),
+        // The container sees its host's PSI: 75.92 % I/O pressure.
+        ("container", "crit"),
+        // 14.68 % CPU pressure.
+        ("rpi4-ubuntu", "warn"),
         ("rpi5", "crit"),
     ] {
         let doc = run_json(&["--sysroot", &fixture(name)]);
@@ -491,12 +493,12 @@ fn json_output_of_captured_machines() {
         assert_eq!(
             doc.get("sections").keys(),
             [
-                "load", "memory", "disks", "net", "users", "ports", "services"
+                "load", "pressure", "memory", "disks", "net", "users", "ports", "services"
             ],
             "{name}: every section, whatever the display columns"
         );
         let timings = doc.get("meta").get("timings").items();
-        assert_eq!(timings.len(), 7, "{name}");
+        assert_eq!(timings.len(), 8, "{name}");
     }
 
     let doc = run_json(&["--sysroot", &fixture("rpi4-ubuntu")]);
@@ -510,12 +512,23 @@ fn json_output_of_captured_machines() {
     let load = &doc.get("sections").get("load").get("items").items()[0];
     let averages: Vec<&str> = load.get("load").items().iter().map(Json::num).collect();
     assert_eq!(averages, ["1.56", "2.67", "3.05"]);
+    let cpu = &doc.get("sections").get("pressure").get("items").items()[0];
+    assert_eq!(cpu.get("label").str(), "cpu");
+    assert_eq!(cpu.get("type").str(), "pressure");
+    assert_eq!(cpu.get("avg10").num(), "14.68", "exact");
+    assert_eq!(cpu.get("percent").u64(), 15, "the text output's number");
+    assert_eq!(cpu.get("status").str(), "warn");
 
     let minimal = run_json(&["--sysroot", &fixture("minimal")]);
     let memory = minimal.get("sections").get("memory");
     assert_eq!(memory.get("status").str(), "unknown");
     assert_eq!(memory.get("error").str(), "unreadable");
     assert_eq!(memory.get("items").items(), &[]);
+    // No /proc/pressure: an empty section, not a failed one.
+    let pressure = minimal.get("sections").get("pressure");
+    assert_eq!(pressure.get("status").str(), "ok");
+    assert_eq!(pressure.get("error"), &Json::Null);
+    assert_eq!(pressure.get("items").items(), &[]);
 }
 
 #[test]

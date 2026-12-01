@@ -63,6 +63,19 @@ pub mod load_items {
     pub const KERNEL_THREADS: &str = "kernel_threads";
 }
 
+/// Item labels of the [`SectionId::Pressure`] section, all
+/// [`super::Value::Pressure`], in display order. A resource the kernel does
+/// not report has no item; the section has none without PSI.
+pub mod pressure_items {
+    /// Tasks waiting for a CPU.
+    pub const CPU: &str = "cpu";
+    /// Tasks waiting for memory (reclaim, swap-in, thrashing): the sign of a
+    /// machine short of RAM, which swap usage alone does not give.
+    pub const MEMORY: &str = "memory";
+    /// Tasks waiting for block I/O.
+    pub const IO: &str = "io";
+}
+
 /// Item labels of the [`SectionId::Memory`] section, in display order.
 pub mod memory_items {
     /// RAM in use = `MemTotal - MemAvailable` ([`super::Value::Usage`]).
@@ -103,6 +116,8 @@ pub mod net_items {
 pub enum SectionId {
     /// Load average, online CPUs, process count.
     Load,
+    /// Pressure stall information: time lost waiting for CPU, memory, I/O.
+    Pressure,
     /// RAM and swap.
     Memory,
     /// Mounted filesystems.
@@ -119,8 +134,9 @@ pub enum SectionId {
 
 impl SectionId {
     /// Every section, in a fixed order (tests, JSON, config validation).
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Load,
+        Self::Pressure,
         Self::Memory,
         Self::Disks,
         Self::Network,
@@ -134,6 +150,7 @@ impl SectionId {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Load => "load",
+            Self::Pressure => "pressure",
             Self::Memory => "memory",
             Self::Disks => "disks",
             Self::Network => "net",
@@ -227,6 +244,14 @@ pub enum Value {
         /// Online CPUs.
         cpus: u32,
     },
+    /// Pressure stall information: the share of the last 10 seconds during
+    /// which at least one task waited for the resource (`some avg10`), in
+    /// hundredths of a percent (`14.68` % → 1468: exact, the kernel prints
+    /// two decimals).
+    Pressure {
+        /// `some avg10`, 0 to 10 000.
+        some_avg10: u32,
+    },
     /// A number of things (processes, …).
     Count(u64),
     /// An amount of bytes with no capacity to compare it with (cache, …).
@@ -263,6 +288,15 @@ pub fn usage_percent(used: u64, total: u64) -> Option<u64> {
     // At most u64::MAX * 100: fits in u64 only when used ≤ total, so clamp
     // the absurd case (used > total from a corrupt answer) instead.
     Some(u64::try_from(percent).unwrap_or(u64::MAX))
+}
+
+/// A pressure in hundredths of a percent as a whole percentage, **rounded
+/// up** like [`usage_percent`]: thresholds and display both use it, so the
+/// colour agrees with the number, and a pressure is never shown as 0 % when
+/// tasks did wait.
+#[must_use]
+pub const fn pressure_percent(hundredths: u32) -> u32 {
+    hundredths.div_ceil(100)
 }
 
 /// One row of a section.
@@ -450,6 +484,16 @@ mod tests {
         assert_eq!(usage_percent(u64::MAX, 1), Some(u64::MAX), "clamped");
         assert_eq!(usage_percent(1, 0), None);
         assert_eq!(usage_percent(0, 0), None);
+    }
+
+    #[test]
+    fn pressure_percent_rounds_up() {
+        assert_eq!(pressure_percent(0), 0);
+        assert_eq!(pressure_percent(1), 1, "0.01 % of waiting is not none");
+        assert_eq!(pressure_percent(900), 9, "exact stays");
+        assert_eq!(pressure_percent(901), 10);
+        assert_eq!(pressure_percent(10_000), 100);
+        assert_eq!(pressure_percent(u32::MAX), 42_949_673);
     }
 
     #[test]

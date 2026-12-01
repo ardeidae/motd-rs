@@ -23,7 +23,7 @@ the day.
 | Line | Content |
 |---|---|
 | Host | hostname, OS, kernel, architecture, uptime, local date |
-| Activity | default-route interface and its addresses, logged-in users and sessions, process count, load average (1, 5, 15 min) per online CPU |
+| Activity | default-route interface and its addresses, logged-in users and sessions, process count, load average (1, 5, 15 min) per online CPU, pressure stall information (`psi`: share of the last 10 s that tasks spent waiting for CPU, memory and I/O; kernel 4.20 or later, hidden when the kernel does not provide it, as on RHEL 8 by default) |
 | Alerts | shown only when something critical has no row of its own below, each after a `!!` marker (a warning sign with Nerd Font icons): an inode table over its critical threshold, a rejected config file, and the critical rows of a column left out of `columns`. A problem shown in a column (a full disk, a stopped service, a closed port) is not repeated here: its row is red |
 | Disks | one row per real filesystem: usage bar, percentage, size |
 | Memory | RAM (from `MemAvailable`, so the cache does not count as used), swap (`none` when there is none), cache, buffers |
@@ -173,7 +173,8 @@ watch = []             # "22/tcp", "22/tcp6", "53/udp", "53/udp6". Any local add
 ## Requirements
 
 - Linux, kernel 4.18 or later (RHEL 8). Newer kernel interfaces are optional:
-  their section is hidden when they are missing.
+  their section is hidden when they are missing (pressure stall information
+  needs 4.20 and is turned off at boot on RHEL 8).
 - systemd (239 or later) for the services section; without it, as in most
   containers, the rest still works and processes can be watched by name.
 

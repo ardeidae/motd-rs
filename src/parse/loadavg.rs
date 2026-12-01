@@ -2,7 +2,7 @@
 //! are the load averages over 1, 5 and 15 minutes, printed by the kernel with
 //! exactly two decimals.
 
-use super::ParseError;
+use super::{ParseError, hundredths};
 
 const SOURCE: &str = "/proc/loadavg";
 
@@ -24,26 +24,6 @@ pub fn parse(input: &str) -> Result<[u32; 3], ParseError> {
             .ok_or_else(|| ParseError::new(SOURCE, format!("'{field}' is not a load average")))?;
     }
     Ok(averages)
-}
-
-/// `"1.56"` → 156, `"12"` → 1200, `"0.5"` → 50. Digits only: no sign, no
-/// exponent, at most two decimals.
-fn hundredths(field: &str) -> Option<u32> {
-    let (whole, fraction) = field.split_once('.').unwrap_or((field, ""));
-    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
-    if whole.is_empty() || !digits(whole) || !digits(fraction) || fraction.len() > 2 {
-        return None;
-    }
-    let fraction = match fraction.len() {
-        0 => 0,
-        1 => fraction.parse::<u32>().ok()? * 10,
-        _ => fraction.parse::<u32>().ok()?,
-    };
-    whole
-        .parse::<u32>()
-        .ok()?
-        .checked_mul(100)?
-        .checked_add(fraction)
 }
 
 #[cfg(test)]

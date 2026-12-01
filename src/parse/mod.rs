@@ -13,6 +13,7 @@ pub mod net_sockets;
 pub mod os_release;
 pub mod pid_list;
 pub mod pid_stat;
+pub mod pressure;
 pub mod route;
 pub mod uptime;
 pub mod utmp;
@@ -42,3 +43,25 @@ impl fmt::Display for ParseError {
 }
 
 impl std::error::Error for ParseError {}
+
+/// A decimal with at most two decimals, in hundredths: `"1.56"` → 156,
+/// `"12"` → 1200, `"0.5"` → 50. The kernel prints load and pressure averages
+/// with exactly two decimals, so integers keep them exact. Digits only: no
+/// sign, no exponent. `None` on anything else or on overflow.
+pub(crate) fn hundredths(field: &str) -> Option<u32> {
+    let (whole, fraction) = field.split_once('.').unwrap_or((field, ""));
+    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    if whole.is_empty() || !digits(whole) || !digits(fraction) || fraction.len() > 2 {
+        return None;
+    }
+    let fraction = match fraction.len() {
+        0 => 0,
+        1 => fraction.parse::<u32>().ok()? * 10,
+        _ => fraction.parse::<u32>().ok()?,
+    };
+    whole
+        .parse::<u32>()
+        .ok()?
+        .checked_mul(100)?
+        .checked_add(fraction)
+}

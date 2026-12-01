@@ -1,5 +1,5 @@
 rpi4-ubuntu  Ubuntu 24.04.4 LTS  6.8.0-1057-raspi aarch64  up 158d 17h47m       Wed 25 Nov 14:01 CET
- eth0 192.0.2.1   1 (2 sessions)   98   [32m1.56 2.67 3.05[0m /4
+ eth0 192.0.2.1   1 (2 sessions)   98   [32m1.56 2.67 3.05[0m /4   cpu [33m15%[0m mem [32m0%[0m io [32m1%[0m
 [32m [0m[32mDISKS[0m                                [32m [0m[32mMEMORY[0m
 /              [[32m##[0m[2m--------[0m]  [32m23%[0m 211G  ram  [[32m#####[0m[2m-----[0m]  [32m55%[0m 4.2G/7.6G
 /boot/firmware [[32m####[0m[2m------[0m]  [32m38%[0m 504M  swap none
