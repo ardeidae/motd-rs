@@ -1,6 +1,6 @@
 rpi5  Debian GNU/Linux 12 (bookworm)  6.12.109+rpt-rpi-2712 aarch64  up 65d 1h21m
                                                                                 Thu 26 Nov 08:03 GMT
- eth0 192.0.2.10   1 (3 sessions)   73   [33m4.52 4.59 4.35[0m /4
+ eth0 192.0.2.10   1 (3 sessions)   73   [33m4.52 4.59 4.35[0m /4   [32m58C[0m
 [31m [0m[31mDISKS[0m                                [32m [0m[32mMEMORY[0m
 /              [[31m#########[0m[2m-[0m]  [31m90%[0m 870G  ram  [[32m#####[0m[2m-----[0m]  [32m48%[0m 3.7G/7.9G
 /boot/firmware [[32m##[0m[2m--------[0m]  [32m16%[0m 510M  swap [[2m----------[0m]   [32m1%[0m 1.0M/200M

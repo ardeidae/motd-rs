@@ -13,7 +13,9 @@
 use std::fmt::Write as _;
 use std::net::IpAddr;
 
-use crate::model::{Host, Item, Meta, Report, Section, Value, pressure_percent, usage_percent};
+use crate::model::{
+    Host, Item, Meta, Report, Section, Value, pressure_percent, temperature_celsius, usage_percent,
+};
 
 /// Version of the document's shape. Raised when a key is removed, renamed or
 /// changes meaning; adding a key keeps the version, so readers must ignore
@@ -129,6 +131,15 @@ fn item(out: &mut String, item: &Item) {
                 some_avg10 / 100,
                 some_avg10 % 100,
                 pressure_percent(*some_avg10)
+            );
+        }
+        Value::Temperature { millicelsius } => {
+            // Exact millidegrees as the kernel gives them, and the rounded
+            // degrees shown and judged.
+            let _ = write!(
+                out,
+                "\"temperature\",\"millicelsius\":{millicelsius},\"celsius\":{}",
+                temperature_celsius(*millicelsius)
             );
         }
         Value::Count(count) => {
@@ -417,6 +428,13 @@ mod tests {
                         },
                         Status::Ok,
                     ),
+                    item(
+                        "cold",
+                        Value::Temperature {
+                            millicelsius: -5_501,
+                        },
+                        Status::Ok,
+                    ),
                 ],
             )],
             ..Report::default()
@@ -434,6 +452,9 @@ mod tests {
         assert_eq!(items[2].get("count").u64(), u64::MAX);
         assert_eq!(items[3].get("text").str(), "free text");
         assert_eq!(items[4].get("address").str(), "2001:db8::1");
+        assert_eq!(items[5].get("type").str(), "temperature");
+        assert_eq!(items[5].get("millicelsius").num(), "-5501");
+        assert_eq!(items[5].get("celsius").num(), "-6");
     }
 
     #[test]

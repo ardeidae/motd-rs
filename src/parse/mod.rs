@@ -15,6 +15,7 @@ pub mod pid_list;
 pub mod pid_stat;
 pub mod pressure;
 pub mod route;
+pub mod thermal;
 pub mod uptime;
 pub mod utmp;
 

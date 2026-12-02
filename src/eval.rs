@@ -3,7 +3,8 @@
 
 use crate::config::{Levels, Thresholds};
 use crate::model::{
-    Section, SectionId, ServiceState, Status, Value, memory_items, pressure_percent, usage_percent,
+    Section, SectionId, ServiceState, Status, Value, memory_items, pressure_percent,
+    temperature_celsius, usage_percent,
 };
 
 /// Which load average decides the status: the 5-minute one. The 1-minute
@@ -47,6 +48,13 @@ fn judge(
             &Levels {
                 warn: u32::from(thresholds.pressure.warn),
                 crit: u32::from(thresholds.pressure.crit),
+            },
+        )),
+        (_, _, &Value::Temperature { millicelsius }) => Some(level(
+            temperature_celsius(millicelsius),
+            &Levels {
+                warn: i32::from(thresholds.temperature.warn),
+                crit: i32::from(thresholds.temperature.crit),
             },
         )),
         (_, _, &Value::State(state)) => Some(watched(state)),
@@ -182,6 +190,29 @@ mod tests {
         assert_eq!(judge(1468), Some(Status::Warn));
         assert_eq!(judge(2401), Some(Status::Crit), "24.01 % shows 25");
         assert_eq!(judge(10_000), Some(Status::Crit));
+    }
+
+    #[test]
+    fn temperature_is_the_rounded_degree_against_its_levels() {
+        let thresholds = Thresholds {
+            temperature: Levels { warn: 70, crit: 85 },
+            ..Thresholds::default()
+        };
+        let judge = |millicelsius| {
+            judge(
+                SectionId::Temperature,
+                "cpu",
+                &Value::Temperature { millicelsius },
+                &thresholds,
+            )
+        };
+        assert_eq!(judge(-10_000), Some(Status::Ok));
+        assert_eq!(judge(33_102), Some(Status::Ok));
+        assert_eq!(judge(69_499), Some(Status::Ok), "shows 69");
+        assert_eq!(judge(69_500), Some(Status::Warn), "shows 70");
+        assert_eq!(judge(84_499), Some(Status::Warn));
+        assert_eq!(judge(84_500), Some(Status::Crit), "shows 85");
+        assert_eq!(judge(150_000), Some(Status::Crit));
     }
 
     #[test]

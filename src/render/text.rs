@@ -8,7 +8,7 @@
 use crate::config::{Column, HeaderItem};
 use crate::model::{
     Report, Section, SectionId, Status, Value, load_items, memory_items, pressure_items,
-    pressure_percent, users_items,
+    pressure_percent, temperature_celsius, users_items,
 };
 
 use super::{
@@ -257,10 +257,8 @@ fn header_lines(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
             HeaderItem::Net => parts.extend(net_part(report, options)),
             HeaderItem::Users => parts.extend(users_part(report, options)),
             HeaderItem::Load => parts.extend(load_parts(report, options)),
+            HeaderItem::Temp => parts.extend(temperature_part(report, options)),
             HeaderItem::Pressure => parts.extend(pressure_part(report, options)),
-            // No collector yet: nothing to show, like a machine without the
-            // sensor.
-            HeaderItem::Temp => {}
         }
     }
     lines.extend(flow(parts, HEADER_SEP, options.width));
@@ -424,6 +422,29 @@ fn load_parts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
         }
     }
     vec![procs, load]
+}
+
+/// `temp 48C`, in the colour of its status. `C` and not `°C`: the degree
+/// sign is outside 7-bit ASCII, and nerd mode changes only the icons.
+/// Nothing without a CPU sensor (no item): a virtual machine shows no empty
+/// part.
+fn temperature_part(report: &Report, options: &TextOptions<'_>) -> Option<Line> {
+    let section = report.section(SectionId::Temperature)?;
+    let mut line = Line::new();
+    line.icon(options.glyphs, Icon::Temp, Style::Plain);
+    if section.error.is_some() {
+        line.unknown();
+        return Some(line);
+    }
+    let item = section.items.first()?;
+    match item.value {
+        Value::Temperature { millicelsius } => line.status(
+            item.status,
+            format!("{}C", temperature_celsius(millicelsius)),
+        ),
+        _ => line.unknown(),
+    };
+    Some(line)
 }
 
 /// `psi cpu 15% mem 1% io 0%`, each percentage in the colour of its
@@ -1052,7 +1073,7 @@ fn usage_cells(
 mod tests {
     use super::*;
     use crate::config::{Disks, Display, Icons, Thresholds};
-    use crate::model::{Host, Item, Meta, ServiceState};
+    use crate::model::{Host, Item, Meta, ServiceState, temperature_items};
 
     const GIB: u64 = 1 << 30;
 
@@ -1540,6 +1561,49 @@ httpd inactive                    80/tcp    closed
         // 14.68 % is over the default warning level of 10: yellow.
         let colour = text(&report, 140, Icons::Ascii, true);
         assert!(colour.contains("psi cpu \x1b[33m15%\x1b[0m"), "{colour:?}");
+    }
+
+    #[test]
+    fn temperature_part_shows_whole_degrees_in_their_colour() {
+        let mut sections = vec![Section::new(
+            SectionId::Temperature,
+            vec![Item::new(
+                temperature_items::CPU,
+                Value::Temperature {
+                    millicelsius: 71_600,
+                },
+            )],
+        )];
+        crate::eval::evaluate(&mut sections, &Thresholds::default());
+        let mut report = report();
+        report.sections.extend(sections);
+        let out = plain(&report, 140);
+        assert_eq!(
+            out.lines().nth(1),
+            Some(
+                "net eth0 192.0.2.4 2001:db8::4  users 1 (2 sessions)  procs 131  \
+                 load 0.12 0.08 0.05 /4  temp 72C"
+            ),
+            "{out}"
+        );
+        // Over the default warning level of 70: yellow.
+        let colour = text(&report, 140, Icons::Ascii, true);
+        assert!(colour.contains("temp \x1b[33m72C\x1b[0m"), "{colour:?}");
+    }
+
+    #[test]
+    fn temperature_part_is_hidden_without_sensor_and_unknown_when_failed() {
+        let mut report = report();
+        report
+            .sections
+            .push(Section::new(SectionId::Temperature, Vec::new()));
+        assert!(!plain(&report, 140).contains("temp"));
+        section_mut(&mut report, SectionId::Temperature).items =
+            vec![Item::new(temperature_items::CPU, Value::Missing)];
+        assert!(plain(&report, 140).contains("  temp ?\n"));
+        *section_mut(&mut report, SectionId::Temperature) =
+            Section::failed(SectionId::Temperature, "timeout");
+        assert!(plain(&report, 140).contains("  temp ?\n"));
     }
 
     #[test]

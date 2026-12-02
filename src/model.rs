@@ -76,6 +76,14 @@ pub mod pressure_items {
     pub const IO: &str = "io";
 }
 
+/// Item labels of the [`SectionId::Temperature`] section, all
+/// [`super::Value::Temperature`]. The section has no item on a machine
+/// without a CPU sensor (most virtual machines).
+pub mod temperature_items {
+    /// The hottest sensor of the CPU or of the system-on-chip.
+    pub const CPU: &str = "cpu";
+}
+
 /// Item labels of the [`SectionId::Memory`] section, in display order.
 pub mod memory_items {
     /// RAM in use = `MemTotal - MemAvailable` ([`super::Value::Usage`]).
@@ -118,6 +126,8 @@ pub enum SectionId {
     Load,
     /// Pressure stall information: time lost waiting for CPU, memory, I/O.
     Pressure,
+    /// CPU temperature.
+    Temperature,
     /// RAM and swap.
     Memory,
     /// Mounted filesystems.
@@ -134,9 +144,10 @@ pub enum SectionId {
 
 impl SectionId {
     /// Every section, in a fixed order (tests, JSON, config validation).
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Load,
         Self::Pressure,
+        Self::Temperature,
         Self::Memory,
         Self::Disks,
         Self::Network,
@@ -151,6 +162,7 @@ impl SectionId {
         match self {
             Self::Load => "load",
             Self::Pressure => "pressure",
+            Self::Temperature => "temperature",
             Self::Memory => "memory",
             Self::Disks => "disks",
             Self::Network => "net",
@@ -252,6 +264,12 @@ pub enum Value {
         /// `some avg10`, 0 to 10 000.
         some_avg10: u32,
     },
+    /// A temperature in millidegrees Celsius (`33102` = 33.102 °C), as the
+    /// kernel reports it: exact, and below 0 on a cold outdoor board.
+    Temperature {
+        /// Millidegrees Celsius.
+        millicelsius: i32,
+    },
     /// A number of things (processes, …).
     Count(u64),
     /// An amount of bytes with no capacity to compare it with (cache, …).
@@ -297,6 +315,19 @@ pub fn usage_percent(used: u64, total: u64) -> Option<u64> {
 #[must_use]
 pub const fn pressure_percent(hundredths: u32) -> u32 {
     hundredths.div_ceil(100)
+}
+
+/// A temperature in millidegrees as whole degrees Celsius, rounded to the
+/// nearest (half up: 69.5 °C is 70). Thresholds and display both use it, so
+/// the colour agrees with the number. Not rounded up like a usage: a sensor
+/// reading carries no "never under-report" rule, and the nearest degree is
+/// what a person expects.
+#[must_use]
+pub const fn temperature_celsius(millicelsius: i32) -> i32 {
+    // `div_euclid` floors, also below 0: -0.6 °C is -1, -0.4 °C is 0. The
+    // sum cannot overflow for any reading the parser accepts, and saturates
+    // for any other.
+    millicelsius.saturating_add(500).div_euclid(1000)
 }
 
 /// One row of a section.
@@ -494,6 +525,20 @@ mod tests {
         assert_eq!(pressure_percent(901), 10);
         assert_eq!(pressure_percent(10_000), 100);
         assert_eq!(pressure_percent(u32::MAX), 42_949_673);
+    }
+
+    #[test]
+    fn temperature_rounds_to_the_nearest_degree() {
+        assert_eq!(temperature_celsius(33_102), 33);
+        assert_eq!(temperature_celsius(69_499), 69);
+        assert_eq!(temperature_celsius(69_500), 70, "half up");
+        assert_eq!(temperature_celsius(0), 0);
+        assert_eq!(temperature_celsius(-400), 0);
+        assert_eq!(temperature_celsius(-500), 0, "half up below 0 too");
+        assert_eq!(temperature_celsius(-501), -1);
+        assert_eq!(temperature_celsius(-55_000), -55);
+        assert_eq!(temperature_celsius(i32::MAX), 2_147_483);
+        assert_eq!(temperature_celsius(i32::MIN), -2_147_484);
     }
 
     #[test]

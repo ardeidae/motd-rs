@@ -27,6 +27,7 @@ pub mod network;
 pub mod ports;
 pub mod pressure;
 pub mod services;
+pub mod temperature;
 pub mod users;
 
 /// How long [`run`] waits for all collectors by default. Long enough for a

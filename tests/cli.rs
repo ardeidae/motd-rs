@@ -254,7 +254,8 @@ fn renders_captured_machines() {
         String::from_utf8(out.stdout).unwrap(),
         "\
 rpi4-ubuntu  Ubuntu 24.04.4 LTS  6.8.0-1057-raspi aarch64  up 158d 17h47m       Wed 25 Nov 14:01 CET
-net eth0 192.0.2.1  users 1 (2 sessions)  procs 98  load 1.56 2.67 3.05 /4  psi cpu 15% mem 0% io 1%
+net eth0 192.0.2.1  users 1 (2 sessions)  procs 98  load 1.56 2.67 3.05 /4  temp 33C
+psi cpu 15% mem 0% io 1%
 DISKS                                  MEMORY
 /              [##--------]  23% 211G  ram  [#####-----]  55% 4.2G/7.6G
 /boot/firmware [####------]  38% 504M  swap none
@@ -267,7 +268,7 @@ DISKS                                  MEMORY
         String::from_utf8(out.stdout).unwrap(),
         "\
 container  Debian GNU/Linux 11 (bullseye)  6.8.0-149-generic x86_64  up 18h24m  Wed 25 Nov 12:35 UTC
-net eth0 192.0.2.5  procs 1  load 5.60 4.84 4.08 /20  psi cpu 1% mem 0% io 76%
+net eth0 192.0.2.5  procs 1  load 5.60 4.84 4.08 /20  temp 59C  psi cpu 1% mem 0% io 76%
 DISKS                     MEMORY
 / [########--]  81%  20G  ram  [#####-----]  54%   12G/23G
                           swap [##--------]  18%  6.9G/40G
@@ -392,7 +393,7 @@ fn alert_line_holds_problems_without_a_column() {
     // Their columns left out: the alert line is where they show.
     let text = render("[display]\ncolumns = [\"disks\", \"memory\"]\n");
     assert_eq!(
-        text.lines().nth(2),
+        text.lines().nth(3),
         Some("!! nginx inactive   !! 80/tcp closed"),
         "{text}"
     );
@@ -493,12 +494,20 @@ fn json_output_of_captured_machines() {
         assert_eq!(
             doc.get("sections").keys(),
             [
-                "load", "pressure", "memory", "disks", "net", "users", "ports", "services"
+                "load",
+                "pressure",
+                "temperature",
+                "memory",
+                "disks",
+                "net",
+                "users",
+                "ports",
+                "services"
             ],
             "{name}: every section, whatever the display columns"
         );
         let timings = doc.get("meta").get("timings").items();
-        assert_eq!(timings.len(), 8, "{name}");
+        assert_eq!(timings.len(), 9, "{name}");
     }
 
     let doc = run_json(&["--sysroot", &fixture("rpi4-ubuntu")]);
@@ -518,6 +527,12 @@ fn json_output_of_captured_machines() {
     assert_eq!(cpu.get("avg10").num(), "14.68", "exact");
     assert_eq!(cpu.get("percent").u64(), 15, "the text output's number");
     assert_eq!(cpu.get("status").str(), "warn");
+    let temp = &doc.get("sections").get("temperature").get("items").items()[0];
+    assert_eq!(temp.get("label").str(), "cpu");
+    assert_eq!(temp.get("type").str(), "temperature");
+    assert_eq!(temp.get("millicelsius").num(), "33102", "exact");
+    assert_eq!(temp.get("celsius").num(), "33", "the text output's number");
+    assert_eq!(temp.get("status").str(), "ok");
 
     let minimal = run_json(&["--sysroot", &fixture("minimal")]);
     let memory = minimal.get("sections").get("memory");
@@ -529,6 +544,10 @@ fn json_output_of_captured_machines() {
     assert_eq!(pressure.get("status").str(), "ok");
     assert_eq!(pressure.get("error"), &Json::Null);
     assert_eq!(pressure.get("items").items(), &[]);
+    // No thermal class either: no item, no `temp` part.
+    let temperature = minimal.get("sections").get("temperature");
+    assert_eq!(temperature.get("status").str(), "ok");
+    assert_eq!(temperature.get("items").items(), &[]);
 }
 
 #[test]
