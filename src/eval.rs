@@ -3,7 +3,7 @@
 
 use crate::config::{Levels, Thresholds};
 use crate::model::{
-    Section, SectionId, ServiceState, Status, Value, memory_items, pressure_percent,
+    RebootCause, Section, SectionId, ServiceState, Status, Value, memory_items, pressure_percent,
     temperature_celsius, usage_percent,
 };
 
@@ -58,6 +58,7 @@ fn judge(
             },
         )),
         (_, _, &Value::State(state)) => Some(watched(state)),
+        (_, _, Value::Reboot(cause)) => Some(reboot(cause)),
         _ => None,
     }
 }
@@ -72,6 +73,17 @@ const fn watched(state: ServiceState) -> Status {
         ServiceState::Running | ServiceState::Exited | ServiceState::Listening => Status::Ok,
         ServiceState::Failed | ServiceState::Inactive | ServiceState::Closed => Status::Crit,
         ServiceState::NotFound => Status::Warn,
+    }
+}
+
+/// A pending reboot is a warning: the machine works, it only runs older
+/// code than what is installed. A removed running kernel is critical: a
+/// driver that is not loaded yet (a USB disk, a new network card) can no
+/// longer be.
+const fn reboot(cause: &RebootCause) -> Status {
+    match cause {
+        RebootCause::Requested { .. } | RebootCause::NewerKernel { .. } => Status::Warn,
+        RebootCause::KernelRemoved => Status::Crit,
     }
 }
 
@@ -424,6 +436,29 @@ mod tests {
         expected.push(Status::Unknown);
         assert_eq!(statuses, expected);
         assert_eq!(section.status, Status::Crit);
+    }
+
+    #[test]
+    fn reboot_warns_unless_the_kernel_is_gone() {
+        let judged = |cause| {
+            judge(
+                SectionId::Reboot,
+                "kernel",
+                &Value::Reboot(cause),
+                &Thresholds::default(),
+            )
+        };
+        assert_eq!(
+            judged(RebootCause::Requested { packages: vec![] }),
+            Some(Status::Warn)
+        );
+        assert_eq!(
+            judged(RebootCause::NewerKernel {
+                installed: "6.8.0-1068-raspi".into()
+            }),
+            Some(Status::Warn)
+        );
+        assert_eq!(judged(RebootCause::KernelRemoved), Some(Status::Crit));
     }
 
     #[test]

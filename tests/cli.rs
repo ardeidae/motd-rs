@@ -256,6 +256,7 @@ fn renders_captured_machines() {
 rpi4-ubuntu  Ubuntu 24.04.4 LTS  6.8.0-1057-raspi aarch64  up 158d 17h47m       Wed 25 Nov 14:01 CET
 net eth0 192.0.2.1  users 1 (2 sessions)  procs 98  load 1.56 2.67 3.05 /4  temp 33C
 psi cpu 15% mem 0% io 1%
+!! reboot required
 DISKS                                  MEMORY
 /              [##--------]  23% 211G  ram  [#####-----]  55% 4.2G/7.6G
 /boot/firmware [####------]  38% 504M  swap none
@@ -386,15 +387,17 @@ fn alert_line_holds_problems_without_a_column() {
         std::fs::remove_dir_all(&dir).unwrap();
         String::from_utf8(out.stdout).unwrap()
     };
-    // Shown in their columns: not repeated above them.
+    // Shown in their columns: not repeated above them. The reboot alert
+    // (a newer kernel is installed) has no column.
     let text = render("");
-    assert!(!text.contains("!!"), "{text}");
+    assert_eq!(text.matches("!!").count(), 1, "{text}");
+    assert!(text.contains("\n!! reboot required\n"), "{text}");
     assert!(text.contains("nginx inactive"), "{text}");
     // Their columns left out: the alert line is where they show.
     let text = render("[display]\ncolumns = [\"disks\", \"memory\"]\n");
     assert_eq!(
         text.lines().nth(3),
-        Some("!! nginx inactive   !! 80/tcp closed"),
+        Some("!! reboot required   !! nginx inactive   !! 80/tcp closed"),
         "{text}"
     );
 }
@@ -502,12 +505,13 @@ fn json_output_of_captured_machines() {
                 "net",
                 "users",
                 "ports",
-                "services"
+                "services",
+                "reboot"
             ],
             "{name}: every section, whatever the display columns"
         );
         let timings = doc.get("meta").get("timings").items();
-        assert_eq!(timings.len(), 9, "{name}");
+        assert_eq!(timings.len(), 10, "{name}");
     }
 
     let doc = run_json(&["--sysroot", &fixture("rpi4-ubuntu")]);

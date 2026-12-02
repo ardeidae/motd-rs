@@ -7,8 +7,8 @@
 
 use crate::config::{Column, HeaderItem};
 use crate::model::{
-    Report, Section, SectionId, Status, Value, load_items, memory_items, pressure_items,
-    pressure_percent, temperature_celsius, users_items,
+    RebootCause, Report, Section, SectionId, Status, Value, load_items, memory_items,
+    pressure_items, pressure_percent, temperature_celsius, users_items,
 };
 
 use super::{
@@ -481,9 +481,10 @@ fn pressure_part(report: &Report, options: &TextOptions<'_>) -> Option<Line> {
     Some(line)
 }
 
-/// What is critical and has no row on screen, after the config error when
-/// there is one. The grid already shows its own problems in colour, so
-/// they are not repeated here. That leaves the inodes, which have no grid
+/// What is wrong and has no row on screen: the config error and the reboot
+/// alert when there are, then what is critical. The grid already shows its
+/// own problems in colour, so they are not repeated here. That leaves the
+/// inodes, which have no grid
 /// row (they would double the disk rows for a number that is nearly always
 /// low): `!! /var inodes 95%`, and the critical rows of a section whose
 /// column is not in `display.columns` (`!! nginx failed`). Rows folded into
@@ -497,6 +498,7 @@ fn alerts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
             .plain(CONFIG_ALERT);
         parts.push(line);
     }
+    parts.extend(reboot_alert(report, options));
     let grid = [
         (SectionId::Disks, Column::Disks),
         (SectionId::Memory, Column::Memory),
@@ -524,6 +526,37 @@ fn alerts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
         }
     }
     parts
+}
+
+/// `!! reboot required`, once however many reasons there are, the marker in
+/// the colour of the worst one; `(running kernel removed)` added when that is
+/// one of them, since it is the urgent case. Nothing when no reboot is
+/// needed, nor when the check could not be made (`?` items, a timeout): a
+/// failed check is not a reason to reboot, and the JSON output carries it.
+fn reboot_alert(report: &Report, options: &TextOptions<'_>) -> Option<Line> {
+    let section = report.section(SectionId::Reboot)?;
+    let reasons: Vec<_> = section
+        .items
+        .iter()
+        .filter_map(|item| match &item.value {
+            Value::Reboot(cause) => Some((cause, item.status)),
+            _ => None,
+        })
+        .collect();
+    if reasons.is_empty() {
+        return None;
+    }
+    let status = Status::worst(reasons.iter().map(|&(_, status)| status));
+    let mut line = Line::new();
+    line.icon(options.glyphs, Icon::Alert, Style::Status(status))
+        .plain("reboot required");
+    if reasons
+        .iter()
+        .any(|(cause, _)| matches!(cause, RebootCause::KernelRemoved))
+    {
+        line.plain(" (running kernel removed)");
+    }
+    Some(line)
 }
 
 // Grid
@@ -1073,7 +1106,7 @@ fn usage_cells(
 mod tests {
     use super::*;
     use crate::config::{Disks, Display, Icons, Thresholds};
-    use crate::model::{Host, Item, Meta, ServiceState, temperature_items};
+    use crate::model::{Host, Item, Meta, RebootCause, ServiceState, temperature_items};
 
     const GIB: u64 = 1 << 30;
 
@@ -1443,6 +1476,54 @@ httpd inactive                    80/tcp    closed
             out.contains("\n!! config error (motd-rs --check-config)\n"),
             "{out}"
         );
+    }
+
+    #[test]
+    fn reboot_alert_once_in_the_colour_of_the_worst_reason() {
+        let mut report = report();
+        let reason = |label: &str, cause, status| {
+            let mut item = Item::new(label, Value::Reboot(cause));
+            item.status = status;
+            item
+        };
+        let newer = || RebootCause::NewerKernel {
+            installed: "6.8.0-1068-raspi".into(),
+        };
+        let requested = || RebootCause::Requested { packages: vec![] };
+
+        report
+            .sections
+            .push(Section::new(SectionId::Reboot, Vec::new()));
+        assert!(!plain(&report, 100).contains("reboot"));
+
+        section_mut(&mut report, SectionId::Reboot).items = vec![
+            reason("packages", requested(), Status::Warn),
+            reason("kernel", newer(), Status::Warn),
+        ];
+        let out = plain(&report, 100);
+        assert_eq!(out.matches("reboot").count(), 1, "{out}");
+        assert!(out.contains("\n!! reboot required\n"), "{out}");
+        let colour = |status| Palette::new(true).status(status, "!! ");
+        assert!(text(&report, 100, Icons::Ascii, true).contains(&colour(Status::Warn)));
+
+        section_mut(&mut report, SectionId::Reboot).items = vec![
+            reason("packages", requested(), Status::Warn),
+            reason("kernel", RebootCause::KernelRemoved, Status::Crit),
+        ];
+        let out = plain(&report, 100);
+        assert!(
+            out.contains("\n!! reboot required (running kernel removed)\n"),
+            "{out}"
+        );
+        assert!(text(&report, 100, Icons::Ascii, true).contains(&colour(Status::Crit)));
+
+        // A check that could not be made is not a reason to reboot.
+        section_mut(&mut report, SectionId::Reboot).items =
+            vec![Item::new("kernel", Value::Missing)];
+        assert!(!plain(&report, 100).contains("reboot"));
+        *section_mut(&mut report, SectionId::Reboot) =
+            Section::failed(SectionId::Reboot, "timeout");
+        assert!(!plain(&report, 100).contains("reboot"));
     }
 
     #[test]

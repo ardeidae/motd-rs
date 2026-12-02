@@ -14,7 +14,8 @@ use std::fmt::Write as _;
 use std::net::IpAddr;
 
 use crate::model::{
-    Host, Item, Meta, Report, Section, Value, pressure_percent, temperature_celsius, usage_percent,
+    Host, Item, Meta, RebootCause, Report, Section, Value, pressure_percent, temperature_celsius,
+    usage_percent,
 };
 
 /// Version of the document's shape. Raised when a key is removed, renamed or
@@ -159,6 +160,26 @@ fn item(out: &mut String, item: &Item) {
         }
         Value::State(state) => {
             let _ = write!(out, "\"state\",\"state\":\"{state}\"");
+        }
+        Value::Reboot(cause) => {
+            let _ = write!(out, "\"reboot\",\"cause\":\"{}\"", cause.as_str());
+            match cause {
+                RebootCause::Requested { packages } => {
+                    out.push_str(",\"packages\":[");
+                    for (index, package) in packages.iter().enumerate() {
+                        if index > 0 {
+                            out.push(',');
+                        }
+                        string(out, package);
+                    }
+                    out.push(']');
+                }
+                RebootCause::NewerKernel { installed } => {
+                    out.push_str(",\"installed\":");
+                    string(out, installed);
+                }
+                RebootCause::KernelRemoved => {}
+            }
         }
         Value::Text(text) => {
             out.push_str("\"text\",\"text\":");
@@ -455,6 +476,58 @@ mod tests {
         assert_eq!(items[5].get("type").str(), "temperature");
         assert_eq!(items[5].get("millicelsius").num(), "-5501");
         assert_eq!(items[5].get("celsius").num(), "-6");
+    }
+
+    #[test]
+    fn reboot_causes() {
+        let report = Report {
+            sections: vec![Section::new(
+                SectionId::Reboot,
+                vec![
+                    item(
+                        "packages",
+                        Value::Reboot(RebootCause::Requested {
+                            packages: vec!["libc6".into(), "linux-\u{1b}base".into()],
+                        }),
+                        Status::Warn,
+                    ),
+                    item(
+                        "kernel",
+                        Value::Reboot(RebootCause::NewerKernel {
+                            installed: "6.8.0-1068-raspi".into(),
+                        }),
+                        Status::Warn,
+                    ),
+                    item(
+                        "kernel",
+                        Value::Reboot(RebootCause::KernelRemoved),
+                        Status::Crit,
+                    ),
+                    item(
+                        "packages",
+                        Value::Reboot(RebootCause::Requested { packages: vec![] }),
+                        Status::Warn,
+                    ),
+                ],
+            )],
+            ..Report::default()
+        };
+        let doc = parse(&render(&report)).unwrap();
+        let items = doc.get("sections").get("reboot").get("items").items();
+        assert_eq!(items[0].get("type").str(), "reboot");
+        assert_eq!(items[0].get("cause").str(), "requested");
+        let packages: Vec<&str> = items[0]
+            .get("packages")
+            .items()
+            .iter()
+            .map(Json::str)
+            .collect();
+        assert_eq!(packages, ["libc6", "linux-\u{1b}base"], "exact, escaped");
+        assert_eq!(items[1].get("cause").str(), "newer_kernel");
+        assert_eq!(items[1].get("installed").str(), "6.8.0-1068-raspi");
+        assert_eq!(items[2].get("cause").str(), "kernel_removed");
+        assert_eq!(items[2].get("status").str(), "crit");
+        assert_eq!(items[3].get("packages").items(), &[]);
     }
 
     #[test]

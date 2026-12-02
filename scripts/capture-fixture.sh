@@ -84,6 +84,18 @@ for f in \
     grab "$f"
 done
 
+# Container markers: only their existence matters, and Podman's
+# .containerenv can name the image and the container, so empty copies.
+# PID 1's environment (container=) is not copied: it is root-only and full
+# of other variables; a container without these files is recorded as
+# "not detected".
+for f in /run/systemd/container /run/host/container-manager \
+    /run/.containerenv /.dockerenv; do
+    [ -e "$f" ] || continue
+    mkdir -p "$R$(dirname "$f")"
+    : >"$R$f"
+done
+
 # `cat` reads its own mount table, which is the one motd-rs would see.
 mkdir -p "$R/proc/self"
 cat /proc/self/mountinfo >"$R/proc/self/mountinfo"
@@ -108,13 +120,20 @@ for h in /sys/class/hwmon/hwmon*; do
     done
 done
 
-# Only the directory names matter (installed kernels).
+# Only the directory names matter (installed kernels), and whether each one
+# holds the kernel package's module tree, kernel/: a directory left behind by
+# a removed kernel has none (only DKMS modules and depmod's indexes). An
+# empty kernel/ is enough. git does not keep empty directories: .gitkeep.
 for m in /lib/modules/*/; do
     [ -d "$m" ] || continue
     m=${m%/}
-    mkdir -p "$R/lib/modules/${m##*/}"
-    # git does not keep empty directories.
-    : >"$R/lib/modules/${m##*/}/.gitkeep"
+    if [ -d "$m/kernel" ]; then
+        mkdir -p "$R/lib/modules/${m##*/}/kernel"
+        : >"$R/lib/modules/${m##*/}/kernel/.gitkeep"
+    else
+        mkdir -p "$R/lib/modules/${m##*/}"
+        : >"$R/lib/modules/${m##*/}/.gitkeep"
+    fi
 done
 
 # --- fake.toml --------------------------------------------------------------

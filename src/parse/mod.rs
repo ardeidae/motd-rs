@@ -5,7 +5,9 @@ use std::fmt;
 
 pub mod comm;
 pub mod cpu_list;
+pub mod environ;
 pub mod if_inet6;
+pub mod kernel_release;
 pub mod loadavg;
 pub mod meminfo;
 pub mod mountinfo;
@@ -14,6 +16,7 @@ pub mod os_release;
 pub mod pid_list;
 pub mod pid_stat;
 pub mod pressure;
+pub mod reboot_pkgs;
 pub mod route;
 pub mod thermal;
 pub mod uptime;

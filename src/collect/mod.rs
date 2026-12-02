@@ -19,6 +19,7 @@ use crate::sys::Sys;
 use crate::sysroot::Sysroot;
 use crate::systemd::{Systemd, SystemdError};
 
+pub mod container;
 pub mod disks;
 pub mod host;
 pub mod load;
@@ -26,6 +27,7 @@ pub mod memory;
 pub mod network;
 pub mod ports;
 pub mod pressure;
+pub mod reboot;
 pub mod services;
 pub mod temperature;
 pub mod users;

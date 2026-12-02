@@ -84,6 +84,17 @@ pub mod temperature_items {
     pub const CPU: &str = "cpu";
 }
 
+/// Item labels of the [`SectionId::Reboot`] section, all
+/// [`super::Value::Reboot`]. Each item is a reason to reboot: the section
+/// has none when no reboot is needed.
+pub mod reboot_items {
+    /// A package asked for it (`/run/reboot-required`, Debian family).
+    pub const PACKAGES: &str = "packages";
+    /// The running kernel is not the newest installed one of its flavour,
+    /// or is no longer installed.
+    pub const KERNEL: &str = "kernel";
+}
+
 /// Item labels of the [`SectionId::Memory`] section, in display order.
 pub mod memory_items {
     /// RAM in use = `MemTotal - MemAvailable` ([`super::Value::Usage`]).
@@ -140,11 +151,13 @@ pub enum SectionId {
     Ports,
     /// Watched systemd units and processes.
     Services,
+    /// Reasons to reboot: no row of its own, only the alert line.
+    Reboot,
 }
 
 impl SectionId {
     /// Every section, in a fixed order (tests, JSON, config validation).
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Load,
         Self::Pressure,
         Self::Temperature,
@@ -154,6 +167,7 @@ impl SectionId {
         Self::Users,
         Self::Ports,
         Self::Services,
+        Self::Reboot,
     ];
 
     /// Stable lowercase name: the key used in the config file and in JSON.
@@ -169,6 +183,7 @@ impl SectionId {
             Self::Users => "users",
             Self::Ports => "ports",
             Self::Services => "services",
+            Self::Reboot => "reboot",
         }
     }
 
@@ -223,6 +238,37 @@ impl ServiceState {
 impl fmt::Display for ServiceState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
+    }
+}
+
+/// Why the machine should be rebooted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RebootCause {
+    /// A package asked for a reboot after its upgrade.
+    Requested {
+        /// The packages listed in `/run/reboot-required.pkgs`, each once
+        /// (empty when that file is missing), raw from the system.
+        packages: Vec<String>,
+    },
+    /// A newer kernel of the running flavour is installed.
+    NewerKernel {
+        /// Its release (`6.8.0-1068-raspi`), raw from the system.
+        installed: String,
+    },
+    /// The running kernel's modules are gone: it was uninstalled, so a
+    /// driver that is not loaded yet can no longer be.
+    KernelRemoved,
+}
+
+impl RebootCause {
+    /// Stable lowercase name, used in JSON output.
+    #[must_use]
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Requested { .. } => "requested",
+            Self::NewerKernel { .. } => "newer_kernel",
+            Self::KernelRemoved => "kernel_removed",
+        }
     }
 }
 
@@ -285,6 +331,8 @@ pub enum Value {
     },
     /// State of a watched service or port.
     State(ServiceState),
+    /// A reason to reboot.
+    Reboot(RebootCause),
     /// Free text taken from the system. Renderers sanitise it.
     Text(String),
     /// Expected but could not be read: rendered as `?`.
@@ -600,5 +648,6 @@ mod tests {
         assert_eq!(Status::Crit.to_string(), "crit");
         assert_eq!(SectionId::Network.to_string(), "net");
         assert_eq!(ServiceState::NotFound.to_string(), "not-found");
+        assert_eq!(RebootCause::KernelRemoved.as_str(), "kernel_removed");
     }
 }

@@ -102,6 +102,17 @@ impl Sysroot {
             .collect())
     }
 
+    /// Whether something exists at the path: a flag file, or a marker file
+    /// inside a directory. Symbolic links are followed.
+    ///
+    /// # Errors
+    ///
+    /// Existence cannot be decided (permission denied on a parent, …). A
+    /// missing file or parent is `Ok(false)`, not an error.
+    pub fn exists(&self, system_path: &str) -> io::Result<bool> {
+        std::fs::exists(self.path(system_path))
+    }
+
     /// The root directory itself.
     #[must_use]
     pub fn root(&self) -> &Path {
