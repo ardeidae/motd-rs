@@ -7,7 +7,7 @@
 
 use crate::config::{Column, HeaderItem};
 use crate::model::{
-    RebootCause, Report, Section, SectionId, Status, Value, load_items, memory_items,
+    RebootCause, Report, Section, SectionId, ServiceState, Status, Value, load_items, memory_items,
     pressure_items, pressure_percent, temperature_celsius, users_items,
 };
 
@@ -484,7 +484,8 @@ fn pressure_part(report: &Report, options: &TextOptions<'_>) -> Option<Line> {
 /// What is wrong and has no row on screen: the config error and the reboot
 /// alert when there are, then what is critical. The grid already shows its
 /// own problems in colour, so they are not repeated here. That leaves the
-/// degraded RAID arrays (`!! md1 raid1 degraded 1/2`), the inodes, which
+/// degraded RAID arrays (`!! md1 raid1 degraded 1/2`), the failed units
+/// nobody watches (`!! 2 failed units: backup, mnt-nas.mount`), the inodes, which
 /// have no grid row (they would double the disk rows for a number that is
 /// nearly always low): `!! /var inodes 95%`, and the critical rows of a section whose
 /// column is not in `display.columns` (`!! nginx failed`). Rows folded into
@@ -500,6 +501,7 @@ fn alerts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
     }
     parts.extend(reboot_alert(report, options));
     parts.extend(raid_alerts(report, options));
+    parts.extend(failed_units_alert(report, options));
     let grid = [
         (SectionId::Disks, Column::Disks),
         (SectionId::Memory, Column::Memory),
@@ -590,6 +592,44 @@ fn raid_alerts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
             _ => None,
         })
         .collect()
+}
+
+/// `!! 2 failed units: backup, mnt-nas.mount`: every failed unit that has
+/// no row of its own, in one line (it is cut at the screen's edge, the
+/// count first so that it is never lost). A watched unit that failed is
+/// left out: its services row is red, or is already an alert of its own
+/// when the column is not shown. Nothing when the list could not be read:
+/// the JSON output carries the error.
+fn failed_units_alert(report: &Report, options: &TextOptions<'_>) -> Option<Line> {
+    let section = report.section(SectionId::FailedUnits)?;
+    let watched = report.section(SectionId::Services);
+    let failed = Value::State(ServiceState::Failed);
+    let names: Vec<String> = section
+        .items
+        .iter()
+        .filter(|item| item.value == failed)
+        .filter(|item| {
+            !watched.is_some_and(|services| {
+                services
+                    .items
+                    .iter()
+                    .any(|row| row.label == item.label && row.value == failed)
+            })
+        })
+        .map(|item| sanitize(&item.label, options.charset))
+        .collect();
+    if names.is_empty() {
+        return None;
+    }
+    let count = match names.len() {
+        1 => "1 failed unit".to_owned(),
+        n => format!("{n} failed units"),
+    };
+    let mut line = Line::new();
+    line.icon(options.glyphs, Icon::Alert, Style::Status(Status::Crit))
+        .status(Status::Crit, count)
+        .plain(format!(": {}", names.join(", ")));
+    Some(line)
 }
 
 // Grid
@@ -1598,6 +1638,63 @@ httpd inactive                    80/tcp    closed
 
         *section_mut(&mut report, SectionId::Raid) = Section::failed(SectionId::Raid, "timeout");
         assert!(!plain(&report, 100).contains("degraded"));
+    }
+
+    #[test]
+    fn failed_units_alert_leaves_out_watched_units() {
+        let mut report = report();
+        let failed = |name: &str| {
+            let mut item = Item::new(name, Value::State(ServiceState::Failed));
+            item.status = Status::Crit;
+            item
+        };
+        report
+            .sections
+            .push(Section::new(SectionId::FailedUnits, Vec::new()));
+        assert!(!plain(&report, 100).contains("failed unit"));
+
+        // httpd is watched and red in its column: not repeated.
+        section_mut(&mut report, SectionId::Services).items[1] = failed("httpd");
+        section_mut(&mut report, SectionId::FailedUnits).items = vec![
+            failed("backup"),
+            failed("httpd"),
+            failed("mnt-nas.mount"),
+            failed("bad\u{1b}name"),
+        ];
+        let out = plain(&report, 120);
+        assert!(
+            out.contains("!! 3 failed units: backup, mnt-nas.mount, bad?name\n"),
+            "{out}"
+        );
+        assert!(!out.contains("httpd failed"), "{out}");
+        let coloured = text(&report, 120, Icons::Ascii, true);
+        assert!(
+            coloured.contains(&Palette::new(true).status(Status::Crit, "3 failed units")),
+            "{coloured}"
+        );
+
+        // Without the services column, httpd is an alert of its own, once.
+        let out = render(
+            &report,
+            &TextOptions {
+                width: 200,
+                disk_rows: 8,
+                header: &[HeaderItem::Alerts],
+                columns: &[Column::Memory],
+                glyphs: Glyphs::new(Icons::Ascii, OutputCharset::Utf8),
+                palette: Palette::new(false),
+                charset: OutputCharset::Utf8,
+            },
+        );
+        assert_eq!(out.matches("httpd").count(), 1, "{out}");
+        assert!(out.contains("!! httpd failed"), "{out}");
+
+        section_mut(&mut report, SectionId::FailedUnits).items = vec![failed("backup")];
+        assert!(plain(&report, 100).contains("!! 1 failed unit: backup\n"));
+
+        *section_mut(&mut report, SectionId::FailedUnits) =
+            Section::failed(SectionId::FailedUnits, "bus error");
+        assert!(!plain(&report, 100).contains("failed unit"));
     }
 
     #[test]

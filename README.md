@@ -24,7 +24,7 @@ the day.
 |---|---|
 | Host | hostname, OS, kernel, architecture, uptime, local date |
 | Activity | default-route interface and its addresses, logged-in users and sessions, process count, load average (1, 5, 15 min) per online CPU, CPU temperature (`temp`, in °C: Intel package sensor, AMD/Intel CPU driver, or the CPU zone of an ARM board; hidden without a CPU sensor, as in most virtual machines), pressure stall information (`psi`: share of the last 10 s that tasks spent waiting for CPU, memory and I/O; kernel 4.20 or later, hidden when the kernel does not provide it, as on RHEL 8 by default) |
-| Alerts | shown only when something has no row of its own below, each after a `!!` marker (a warning sign with Nerd Font icons): a rejected config file; `reboot required` (yellow) when a package asked for it (`/run/reboot-required`, Debian and Ubuntu) or a newer kernel of the running flavour is installed (any distribution; not checked inside a container, which runs the host's kernel), red with `(running kernel removed)` when the running kernel's modules are gone; a degraded software RAID array (`md1 raid1 degraded 1/2`: working devices out of the array's, from `/proc/mdstat`); an inode table over its critical threshold, and the critical rows of a column left out of `columns`. A problem shown in a column (a full disk, a stopped service, a closed port) is not repeated here: its row is red |
+| Alerts | shown only when something has no row of its own below, each after a `!!` marker (a warning sign with Nerd Font icons): a rejected config file; `reboot required` (yellow) when a package asked for it (`/run/reboot-required`, Debian and Ubuntu) or a newer kernel of the running flavour is installed (any distribution; not checked inside a container, which runs the host's kernel), red with `(running kernel removed)` when the running kernel's modules are gone; a degraded software RAID array (`md1 raid1 degraded 1/2`: working devices out of the array's, from `/proc/mdstat`); the systemd units in the `failed` state that you do not watch (`4 failed units: backup, …`; `failed_units = false` in `[services]` turns it off); an inode table over its critical threshold, and the critical rows of a column left out of `columns`. A problem shown in a column (a full disk, a stopped service, a closed port) is not repeated here: its row is red |
 | Disks | one row per real filesystem: usage bar, percentage, size |
 | Memory | RAM (from `MemAvailable`, so the cache does not count as used), swap (`none` when there is none), cache, buffers |
 | Services | the systemd units and processes you ask it to watch |
@@ -159,7 +159,7 @@ max_rows        = 8                                   # rows shown; the rest is 
 
 [services]
 watch        = []      # systemd units ("sshd", ".service" implied) or "process:<name>"
-failed_units = true    # alert on any failed unit, watched or not
+failed_units = true    # alert on failed units that are not watched (watched ones have a row)
 
 [ports]
 watch = []             # "22/tcp", "22/tcp6", "53/udp", "53/udp6". Any local address counts;

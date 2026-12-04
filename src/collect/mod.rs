@@ -21,6 +21,7 @@ use crate::systemd::{Systemd, SystemdError};
 
 pub mod container;
 pub mod disks;
+pub mod failed_units;
 pub mod host;
 pub mod load;
 pub mod memory;

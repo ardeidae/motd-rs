@@ -115,6 +115,7 @@ pub fn run(options: &Options) -> Result<String, Error> {
         Box::new(collect::users::Users),
         Box::new(collect::ports::Ports::new(&config.ports)),
         Box::new(collect::services::Services::new(&config.services)),
+        Box::new(collect::failed_units::FailedUnits::new(&config.services)),
         Box::new(collect::reboot::Reboot),
     ];
     let mut collected = collect::run(collectors, &ctx, options.deadline);

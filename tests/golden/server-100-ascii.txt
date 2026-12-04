@@ -1,6 +1,8 @@
 server  Ubuntu 26.04.1 LTS  7.0.0-44-generic x86_64  up 4m                      Tue 01 Dec 17:28 UTC
 net enp0s3 192.0.2.15  users 1  procs 37  load 0.05 0.17 0.08 /4  psi cpu 0% mem 0% io 0%
-!! md1 raid1 degraded 1/2   !! /srv/cache-vignettes inodes 98%
+!! md1 raid1 degraded 1/2
+!! 4 failed units: app-worker@1, app-worker@2, mnt-archives.mount, sauvegarde-nocturne
+!! /srv/cache-vignettes inodes 98%
 DISKS                                                            MEMORY
 /                                        [###-------]  33%  23G  ram  [##--------]  17% 563M/3.3G
 /srv/Donnees partagees                   [----------]   1% 206M  swap [----------]   0%   0B/3.8G

@@ -48,7 +48,7 @@ max_rows        = 8                                   # rows shown; the rest is 
 
 [services]
 watch        = []      # systemd units ("sshd", ".service" implied) or "process:<name>"
-failed_units = true    # alert on any failed unit, watched or not
+failed_units = true    # alert on failed units that are not watched (watched ones have a row)
 
 [ports]
 watch = []             # "22/tcp", "22/tcp6", "53/udp", "53/udp6". Any local address counts;
@@ -327,7 +327,8 @@ impl Default for Disks {
 pub struct Services {
     /// Watched entries, in display order.
     pub watch: Vec<Watched>,
-    /// Alert on every failed unit, watched or not.
+    /// Alert on the failed units that are not watched: a watched one is
+    /// already red in its own row.
     pub failed_units: bool,
 }
 

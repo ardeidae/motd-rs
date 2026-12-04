@@ -507,12 +507,13 @@ fn json_output_of_captured_machines() {
                 "users",
                 "ports",
                 "services",
+                "failed_units",
                 "reboot"
             ],
             "{name}: every section, whatever the display columns"
         );
         let timings = doc.get("meta").get("timings").items();
-        assert_eq!(timings.len(), 11, "{name}");
+        assert_eq!(timings.len(), 12, "{name}");
     }
 
     // md1 lost one of its two mirrors.
@@ -526,6 +527,22 @@ fn json_output_of_captured_machines() {
     assert_eq!(arrays[0].get("disks").u64(), 2);
     assert_eq!(arrays[0].get("working").u64(), 1);
     assert_eq!(arrays[1].get("status").str(), "ok");
+    // Four failed units, sorted, `.service` left out like a services row.
+    let failed = doc.get("sections").get("failed_units");
+    assert_eq!(failed.get("status").str(), "crit");
+    let units = failed.get("items").items();
+    let labels: Vec<&str> = units.iter().map(|u| u.get("label").str()).collect();
+    assert_eq!(
+        labels,
+        [
+            "app-worker@1",
+            "app-worker@2",
+            "mnt-archives.mount",
+            "sauvegarde-nocturne"
+        ]
+    );
+    assert_eq!(units[0].get("type").str(), "state");
+    assert_eq!(units[0].get("state").str(), "failed");
 
     let doc = run_json(&["--sysroot", &fixture("rpi4-ubuntu")]);
     assert_eq!(doc.get("host").get("hostname").str(), "rpi4-ubuntu");

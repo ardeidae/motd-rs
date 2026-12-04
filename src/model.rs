@@ -153,13 +153,15 @@ pub enum SectionId {
     Ports,
     /// Watched systemd units and processes.
     Services,
+    /// Every failed systemd unit: no row of its own, only the alert line.
+    FailedUnits,
     /// Reasons to reboot: no row of its own, only the alert line.
     Reboot,
 }
 
 impl SectionId {
     /// Every section, in a fixed order (tests, JSON, config validation).
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Load,
         Self::Pressure,
         Self::Temperature,
@@ -170,6 +172,7 @@ impl SectionId {
         Self::Users,
         Self::Ports,
         Self::Services,
+        Self::FailedUnits,
         Self::Reboot,
     ];
 
@@ -187,6 +190,7 @@ impl SectionId {
             Self::Users => "users",
             Self::Ports => "ports",
             Self::Services => "services",
+            Self::FailedUnits => "failed_units",
             Self::Reboot => "reboot",
         }
     }
