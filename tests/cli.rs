@@ -502,6 +502,7 @@ fn json_output_of_captured_machines() {
                 "temperature",
                 "memory",
                 "disks",
+                "raid",
                 "net",
                 "users",
                 "ports",
@@ -511,8 +512,20 @@ fn json_output_of_captured_machines() {
             "{name}: every section, whatever the display columns"
         );
         let timings = doc.get("meta").get("timings").items();
-        assert_eq!(timings.len(), 10, "{name}");
+        assert_eq!(timings.len(), 11, "{name}");
     }
+
+    // md1 lost one of its two mirrors.
+    let doc = run_json(&["--sysroot", &fixture("server")]);
+    let raid = doc.get("sections").get("raid");
+    assert_eq!(raid.get("status").str(), "crit");
+    let arrays = raid.get("items").items();
+    assert_eq!(arrays.len(), 2);
+    assert_eq!(arrays[0].get("label").str(), "md1");
+    assert_eq!(arrays[0].get("level").str(), "raid1");
+    assert_eq!(arrays[0].get("disks").u64(), 2);
+    assert_eq!(arrays[0].get("working").u64(), 1);
+    assert_eq!(arrays[1].get("status").str(), "ok");
 
     let doc = run_json(&["--sysroot", &fixture("rpi4-ubuntu")]);
     assert_eq!(doc.get("host").get("hostname").str(), "rpi4-ubuntu");

@@ -110,6 +110,7 @@ pub fn run(options: &Options) -> Result<String, Error> {
         Box::new(collect::temperature::Temperature),
         Box::new(collect::memory::Memory),
         Box::new(collect::disks::Disks::new(&config.disks)),
+        Box::new(collect::raid::Raid),
         Box::new(collect::network::Network),
         Box::new(collect::users::Users),
         Box::new(collect::ports::Ports::new(&config.ports)),

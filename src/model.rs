@@ -143,6 +143,8 @@ pub enum SectionId {
     Memory,
     /// Mounted filesystems.
     Disks,
+    /// Software RAID arrays: no row of their own, only the alert line.
+    Raid,
     /// Default route and addresses.
     Network,
     /// Logged-in users and sessions.
@@ -157,12 +159,13 @@ pub enum SectionId {
 
 impl SectionId {
     /// Every section, in a fixed order (tests, JSON, config validation).
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Load,
         Self::Pressure,
         Self::Temperature,
         Self::Memory,
         Self::Disks,
+        Self::Raid,
         Self::Network,
         Self::Users,
         Self::Ports,
@@ -179,6 +182,7 @@ impl SectionId {
             Self::Temperature => "temperature",
             Self::Memory => "memory",
             Self::Disks => "disks",
+            Self::Raid => "raid",
             Self::Network => "net",
             Self::Users => "users",
             Self::Ports => "ports",
@@ -333,6 +337,15 @@ pub enum Value {
     State(ServiceState),
     /// A reason to reboot.
     Reboot(RebootCause),
+    /// A running software RAID array, labelled with its kernel name (`md0`).
+    Raid {
+        /// RAID level (`raid1`, `linear`), raw from the system.
+        level: String,
+        /// Devices the array is made of, spares not counted.
+        disks: u32,
+        /// Devices that work: fewer than `disks` is a degraded array.
+        working: u32,
+    },
     /// Free text taken from the system. Renderers sanitise it.
     Text(String),
     /// Expected but could not be read: rendered as `?`.

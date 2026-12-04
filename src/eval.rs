@@ -59,6 +59,7 @@ fn judge(
         )),
         (_, _, &Value::State(state)) => Some(watched(state)),
         (_, _, Value::Reboot(cause)) => Some(reboot(cause)),
+        (_, _, &Value::Raid { disks, working, .. }) => Some(raid(disks, working)),
         _ => None,
     }
 }
@@ -84,6 +85,17 @@ const fn reboot(cause: &RebootCause) -> Status {
     match cause {
         RebootCause::Requested { .. } | RebootCause::NewerKernel { .. } => Status::Warn,
         RebootCause::KernelRemoved => Status::Crit,
+    }
+}
+
+/// A RAID array missing a device is critical, whatever the level: one more
+/// failure loses data (or, for RAID 6, the last safety margin), and a
+/// rebuild in progress is still that until it ends.
+const fn raid(disks: u32, working: u32) -> Status {
+    if working < disks {
+        Status::Crit
+    } else {
+        Status::Ok
     }
 }
 
@@ -459,6 +471,25 @@ mod tests {
             Some(Status::Warn)
         );
         assert_eq!(judged(RebootCause::KernelRemoved), Some(Status::Crit));
+    }
+
+    #[test]
+    fn raid_missing_a_device_is_critical() {
+        let judged = |disks, working| {
+            judge(
+                SectionId::Raid,
+                "md0",
+                &Value::Raid {
+                    level: "raid6".into(),
+                    disks,
+                    working,
+                },
+                &Thresholds::default(),
+            )
+        };
+        assert_eq!(judged(4, 4), Some(Status::Ok));
+        assert_eq!(judged(4, 3), Some(Status::Crit));
+        assert_eq!(judged(2, 0), Some(Status::Crit));
     }
 
     #[test]

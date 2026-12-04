@@ -9,6 +9,7 @@ pub mod environ;
 pub mod if_inet6;
 pub mod kernel_release;
 pub mod loadavg;
+pub mod mdstat;
 pub mod meminfo;
 pub mod mountinfo;
 pub mod net_sockets;

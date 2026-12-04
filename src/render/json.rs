@@ -181,6 +181,15 @@ fn item(out: &mut String, item: &Item) {
                 RebootCause::KernelRemoved => {}
             }
         }
+        Value::Raid {
+            level,
+            disks,
+            working,
+        } => {
+            out.push_str("\"raid\",\"level\":");
+            string(out, level);
+            let _ = write!(out, ",\"disks\":{disks},\"working\":{working}");
+        }
         Value::Text(text) => {
             out.push_str("\"text\",\"text\":");
             string(out, text);
@@ -528,6 +537,37 @@ mod tests {
         assert_eq!(items[2].get("cause").str(), "kernel_removed");
         assert_eq!(items[2].get("status").str(), "crit");
         assert_eq!(items[3].get("packages").items(), &[]);
+    }
+
+    #[test]
+    fn raid_arrays() {
+        let report = Report {
+            sections: vec![Section::new(
+                SectionId::Raid,
+                vec![
+                    item(
+                        "md1",
+                        Value::Raid {
+                            level: "raid1".into(),
+                            disks: 2,
+                            working: 1,
+                        },
+                        Status::Crit,
+                    ),
+                    item("md0", Value::Missing, Status::Unknown),
+                ],
+            )],
+            ..Report::default()
+        };
+        let doc = parse(&render(&report)).unwrap();
+        let items = doc.get("sections").get("raid").get("items").items();
+        assert_eq!(items[0].get("label").str(), "md1");
+        assert_eq!(items[0].get("type").str(), "raid");
+        assert_eq!(items[0].get("level").str(), "raid1");
+        assert_eq!(items[0].get("disks").u64(), 2);
+        assert_eq!(items[0].get("working").u64(), 1);
+        assert_eq!(items[0].get("status").str(), "crit");
+        assert_eq!(items[1].get("type").str(), "missing");
     }
 
     #[test]

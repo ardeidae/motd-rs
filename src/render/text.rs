@@ -484,9 +484,9 @@ fn pressure_part(report: &Report, options: &TextOptions<'_>) -> Option<Line> {
 /// What is wrong and has no row on screen: the config error and the reboot
 /// alert when there are, then what is critical. The grid already shows its
 /// own problems in colour, so they are not repeated here. That leaves the
-/// inodes, which have no grid
-/// row (they would double the disk rows for a number that is nearly always
-/// low): `!! /var inodes 95%`, and the critical rows of a section whose
+/// degraded RAID arrays (`!! md1 raid1 degraded 1/2`), the inodes, which
+/// have no grid row (they would double the disk rows for a number that is
+/// nearly always low): `!! /var inodes 95%`, and the critical rows of a section whose
 /// column is not in `display.columns` (`!! nginx failed`). Rows folded into
 /// `+N more` are not listed: `disks.max_rows` is the user's to size, and the
 /// summary takes their colour.
@@ -499,6 +499,7 @@ fn alerts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
         parts.push(line);
     }
     parts.extend(reboot_alert(report, options));
+    parts.extend(raid_alerts(report, options));
     let grid = [
         (SectionId::Disks, Column::Disks),
         (SectionId::Memory, Column::Memory),
@@ -557,6 +558,38 @@ fn reboot_alert(report: &Report, options: &TextOptions<'_>) -> Option<Line> {
         line.plain(" (running kernel removed)");
     }
     Some(line)
+}
+
+/// `!! md1 raid1 degraded 1/2` for each degraded array (`1/2`: working
+/// devices out of the array's). Nothing for an array that could not be
+/// read: the JSON output carries the `?`.
+fn raid_alerts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
+    let Some(section) = report.section(SectionId::Raid) else {
+        return Vec::new();
+    };
+    section
+        .items
+        .iter()
+        .filter(|item| item.status == Status::Crit)
+        .filter_map(|item| match &item.value {
+            Value::Raid {
+                level,
+                disks,
+                working,
+            } => {
+                let mut line = Line::new();
+                line.icon(options.glyphs, Icon::Alert, Style::Status(item.status))
+                    .plain(format!(
+                        "{} {} ",
+                        sanitize(&item.label, options.charset),
+                        sanitize(level, options.charset)
+                    ))
+                    .status(item.status, format!("degraded {working}/{disks}"));
+                Some(line)
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 // Grid
@@ -1524,6 +1557,47 @@ httpd inactive                    80/tcp    closed
         *section_mut(&mut report, SectionId::Reboot) =
             Section::failed(SectionId::Reboot, "timeout");
         assert!(!plain(&report, 100).contains("reboot"));
+    }
+
+    #[test]
+    fn raid_alert_for_each_degraded_array() {
+        let mut report = report();
+        let array = |name: &str, working, status| {
+            let mut item = Item::new(
+                name,
+                Value::Raid {
+                    level: "raid1".into(),
+                    disks: 2,
+                    working,
+                },
+            );
+            item.status = status;
+            item
+        };
+        report
+            .sections
+            .push(Section::new(SectionId::Raid, Vec::new()));
+        assert!(!plain(&report, 100).contains("degraded"));
+
+        section_mut(&mut report, SectionId::Raid).items = vec![
+            array("md0", 2, Status::Ok),
+            array("md1", 1, Status::Crit),
+            array("md\u{1b}2", 0, Status::Crit),
+            Item::new("md3", Value::Missing),
+        ];
+        let out = plain(&report, 100);
+        assert!(!out.contains("md0"), "{out}");
+        assert!(!out.contains("md3"), "{out}");
+        assert!(out.contains("!! md1 raid1 degraded 1/2"), "{out}");
+        assert!(out.contains("!! md?2 raid1 degraded 0/2"), "{out}");
+        let coloured = text(&report, 100, Icons::Ascii, true);
+        assert!(
+            coloured.contains(&Palette::new(true).status(Status::Crit, "degraded 1/2")),
+            "{coloured}"
+        );
+
+        *section_mut(&mut report, SectionId::Raid) = Section::failed(SectionId::Raid, "timeout");
+        assert!(!plain(&report, 100).contains("degraded"));
     }
 
     #[test]
