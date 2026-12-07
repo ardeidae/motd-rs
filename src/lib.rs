@@ -117,6 +117,7 @@ pub fn run(options: &Options) -> Result<String, Error> {
         Box::new(collect::services::Services::new(&config.services)),
         Box::new(collect::failed_units::FailedUnits::new(&config.services)),
         Box::new(collect::reboot::Reboot),
+        Box::new(collect::clock::Clock),
     ];
     let mut collected = collect::run(collectors, &ctx, options.deadline);
     eval::evaluate(&mut collected.sections, &config.thresholds);

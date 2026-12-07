@@ -7,8 +7,8 @@
 
 use crate::config::{Column, HeaderItem};
 use crate::model::{
-    RebootCause, Report, Section, SectionId, ServiceState, Status, Value, load_items, memory_items,
-    pressure_items, pressure_percent, temperature_celsius, users_items,
+    RebootCause, Report, Section, SectionId, ServiceState, Status, Value, clock_unsynced_secs,
+    load_items, memory_items, pressure_items, pressure_percent, temperature_celsius, users_items,
 };
 
 use super::{
@@ -481,11 +481,12 @@ fn pressure_part(report: &Report, options: &TextOptions<'_>) -> Option<Line> {
     Some(line)
 }
 
-/// What is wrong and has no row on screen: the config error and the reboot
-/// alert when there are, then what is critical. The grid already shows its
+/// What is wrong and has no row on screen: the config error, the reboot
+/// alert and the clock alert from the warning level, then what is critical. The grid already shows its
 /// own problems in colour, so they are not repeated here. That leaves the
 /// degraded RAID arrays (`!! md1 raid1 degraded 1/2`), the failed units
-/// nobody watches (`!! 2 failed units: backup, mnt-nas.mount`), the inodes, which
+/// nobody watches (`!! 2 failed units: backup, mnt-nas.mount`), a clock that
+/// NTP no longer corrects (`!! clock not synchronised`), the inodes, which
 /// have no grid row (they would double the disk rows for a number that is
 /// nearly always low): `!! /var inodes 95%`, and the critical rows of a section whose
 /// column is not in `display.columns` (`!! nginx failed`). Rows folded into
@@ -502,6 +503,7 @@ fn alerts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
     parts.extend(reboot_alert(report, options));
     parts.extend(raid_alerts(report, options));
     parts.extend(failed_units_alert(report, options));
+    parts.extend(clock_alert(report, options));
     let grid = [
         (SectionId::Disks, Column::Disks),
         (SectionId::Memory, Column::Memory),
@@ -630,6 +632,42 @@ fn failed_units_alert(report: &Report, options: &TextOptions<'_>) -> Option<Line
         .status(Status::Crit, count)
         .plain(format!(": {}", names.join(", ")));
     Some(line)
+}
+
+/// `!! clock not synchronised` when the clock is not synchronised (red: never
+/// since boot, or no correction for about 9 h), `for about 3h` added when it
+/// was and is drifting since (yellow). Nothing when it is fine, nor when the
+/// state could not be read: the JSON output carries the error.
+fn clock_alert(report: &Report, options: &TextOptions<'_>) -> Option<Line> {
+    let item = report
+        .section(SectionId::Clock)?
+        .items
+        .iter()
+        .find(|item| matches!(item.status, Status::Warn | Status::Crit))?;
+    let Value::Clock { max_error_us } = item.value else {
+        return None;
+    };
+    let mut line = Line::new();
+    line.icon(options.glyphs, Icon::Alert, Style::Status(item.status))
+        .plain("clock ")
+        .status(item.status, "not synchronised");
+    if item.status == Status::Warn {
+        line.plain(format!(
+            " for about {}",
+            format_drift(clock_unsynced_secs(max_error_us))
+        ));
+    }
+    Some(line)
+}
+
+/// A time without NTP correction, coarse because it is an estimate: whole
+/// hours (`3h`), or minutes under an hour (`40m`) for a warning level set
+/// below 2 s.
+fn format_drift(secs: u64) -> String {
+    match secs / 3600 {
+        0 => format!("{}m", secs / 60),
+        hours => format!("{hours}h"),
+    }
 }
 
 // Grid
@@ -1695,6 +1733,47 @@ httpd inactive                    80/tcp    closed
         *section_mut(&mut report, SectionId::FailedUnits) =
             Section::failed(SectionId::FailedUnits, "bus error");
         assert!(!plain(&report, 100).contains("failed unit"));
+    }
+
+    #[test]
+    fn clock_alert_red_when_unsynchronised_yellow_with_the_drift() {
+        let mut report = report();
+        let clock = |max_error_us, status| {
+            let mut item = Item::new("sync", Value::Clock { max_error_us });
+            item.status = status;
+            Section::new(SectionId::Clock, vec![item])
+        };
+        report.sections.push(clock(250_000, Status::Ok));
+        assert!(!plain(&report, 100).contains("clock"));
+
+        *section_mut(&mut report, SectionId::Clock) = clock(6_000_000, Status::Warn);
+        let out = plain(&report, 100);
+        assert!(
+            out.contains("!! clock not synchronised for about 3h\n"),
+            "{out}"
+        );
+        let coloured = text(&report, 100, Icons::Ascii, true);
+        assert!(
+            coloured.contains(&Palette::new(true).status(Status::Warn, "not synchronised")),
+            "{coloured}"
+        );
+
+        *section_mut(&mut report, SectionId::Clock) = clock(16_000_000, Status::Crit);
+        let out = plain(&report, 100);
+        assert!(out.contains("!! clock not synchronised\n"), "{out}");
+
+        *section_mut(&mut report, SectionId::Clock) =
+            Section::failed(SectionId::Clock, "unreadable");
+        assert!(!plain(&report, 100).contains("clock"));
+    }
+
+    #[test]
+    fn drift_in_hours_or_minutes() {
+        assert_eq!(format_drift(0), "0m");
+        assert_eq!(format_drift(2_400), "40m");
+        assert_eq!(format_drift(3_599), "59m");
+        assert_eq!(format_drift(8_000), "2h");
+        assert_eq!(format_drift(32_000), "8h");
     }
 
     #[test]

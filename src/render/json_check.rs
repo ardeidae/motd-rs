@@ -64,6 +64,13 @@ impl Json {
     pub(crate) fn u64(&self) -> u64 {
         self.num().parse().unwrap()
     }
+
+    pub(crate) fn bool(&self) -> bool {
+        match self {
+            Self::Bool(value) => *value,
+            _ => panic!("not a boolean: {self:?}"),
+        }
+    }
 }
 
 /// Parses one JSON document (surrounding whitespace allowed).

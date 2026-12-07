@@ -97,6 +97,16 @@ pub trait Sys: Send + Sync + fmt::Debug {
 
     /// Effective user id of this process (`0` = root).
     fn euid(&self) -> u32;
+
+    /// The kernel's maximum error of the system clock, in microseconds
+    /// (`adjtimex(2)` `maxerror`, read only). An NTP daemon lowers it at each
+    /// correction; the kernel then raises it by 500 µs every second and
+    /// stops at 16 s, the "not synchronised" limit.
+    ///
+    /// # Errors
+    ///
+    /// Any `adjtimex` error (a sandbox may refuse it), or a negative value.
+    fn clock_max_error_us(&self) -> io::Result<u64>;
 }
 
 /// The real system, through libc.
@@ -215,6 +225,23 @@ impl Sys for RealSys {
         // SAFETY: `geteuid` takes no argument, cannot fail and touches no memory.
         unsafe { libc::geteuid() }
     }
+
+    // `maxerror` is a `c_long` on some targets and an `i64` on others.
+    #[allow(clippy::useless_conversion)]
+    fn clock_max_error_us(&self) -> io::Result<u64> {
+        // `modes` = 0: the call only reads the kernel's clock state, which
+        // needs no privilege.
+        let mut tx = MaybeUninit::<libc::timex>::zeroed();
+        // SAFETY: `tx` points to writable, zero-initialised memory of the
+        // right type; with `modes` = 0 the kernel only writes to it.
+        if unsafe { libc::adjtimex(tx.as_mut_ptr()) } == -1 {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: zero-initialised, then filled by a successful call.
+        let tx = unsafe { tx.assume_init() };
+        u64::try_from(i64::from(tx.maxerror))
+            .map_err(|_| io::Error::from(io::ErrorKind::InvalidData))
+    }
 }
 
 /// Converts a `statvfs` result to bytes. Multiplications saturate: a corrupt
@@ -325,6 +352,8 @@ pub struct FakeSys {
     /// Effective user id. `0` (root) by default, so a fixture never picks up
     /// the config file of the person running the tests.
     pub euid: u32,
+    /// `adjtimex` maximum clock error, in microseconds. Absent: the call fails.
+    pub clock_max_error_us: Option<u64>,
 }
 
 impl Sys for FakeSys {
@@ -364,6 +393,11 @@ impl Sys for FakeSys {
 
     fn euid(&self) -> u32 {
         self.euid
+    }
+
+    fn clock_max_error_us(&self) -> io::Result<u64> {
+        self.clock_max_error_us
+            .ok_or_else(|| io::Error::from(io::ErrorKind::Unsupported))
     }
 }
 
@@ -416,6 +450,15 @@ mod tests {
     }
 
     #[test]
+    fn real_clock_max_error_is_within_the_kernel_limit() {
+        // A build sandbox may refuse the call; when it answers, the kernel
+        // never reports more than its 16 s limit.
+        if let Ok(max_error) = RealSys.clock_max_error_us() {
+            assert!(max_error <= 16_000_000, "{max_error}");
+        }
+    }
+
+    #[test]
     fn local_time_follows_epoch_and_c_locale() {
         // The test process may have any TZ (UTC-12..UTC+14): at 12:00 UTC this
         // is Wednesday 15 or Thursday 16. The names are English ("C" locale).
@@ -448,6 +491,7 @@ mod tests {
             machine = "armv6l"
             now = 1795000000
             local_time = "Tue 24 Nov 10:26 CET"
+            clock_max_error_us = 250000
 
             [[interfaces]]
             name = "eth0"
@@ -469,6 +513,11 @@ mod tests {
         assert_eq!(fake.now(), 1_795_000_000);
         assert_eq!(fake.local_time(0).as_deref(), Some("Tue 24 Nov 10:26 CET"));
         assert_eq!(fake.term_width(), None);
+        assert_eq!(fake.clock_max_error_us().unwrap(), 250_000);
+        assert_eq!(
+            FakeSys::default().clock_max_error_us().unwrap_err().kind(),
+            io::ErrorKind::Unsupported
+        );
         assert_eq!(
             fake.ipv4_interfaces().unwrap()[0].addr,
             Ipv4Addr::new(192, 0, 2, 4)

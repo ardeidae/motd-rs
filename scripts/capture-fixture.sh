@@ -160,6 +160,14 @@ function esc(s,    r, i, ch) {
     printf 'machine = "%s"\n' "$(uname -m)"
     printf 'now = %s\n' "$(date +%s)"
     printf 'local_time = "%s"\n' "$(LC_ALL=C date +'%a %d %b %H:%M %Z')"
+    # adjtimex(2) has no shell front end on most systems: take timedatectl's
+    # yes/no (the same 16 s test on the same value) and write a typical value
+    # for it. Edit it by hand to show a drifting clock.
+    case $(timedatectl show -p NTPSynchronized --value 2>/dev/null) in
+        yes) printf '# timedatectl: synchronised (typical value, not the real one).\nclock_max_error_us = 250000\n' ;;
+        no) printf '# timedatectl: not synchronised.\nclock_max_error_us = 16000000\n' ;;
+        *) printf '# No timedatectl answer: clock_max_error_us left out (clock section unknown).\n' ;;
+    esac
 } >"$fake"
 
 # IPv4 addresses as getifaddrs(3) returns them, with the IFF_UP and

@@ -157,11 +157,14 @@ pub enum SectionId {
     FailedUnits,
     /// Reasons to reboot: no row of its own, only the alert line.
     Reboot,
+    /// NTP synchronisation of the system clock: no row of its own, only the
+    /// alert line.
+    Clock,
 }
 
 impl SectionId {
     /// Every section, in a fixed order (tests, JSON, config validation).
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Load,
         Self::Pressure,
         Self::Temperature,
@@ -174,6 +177,7 @@ impl SectionId {
         Self::Services,
         Self::FailedUnits,
         Self::Reboot,
+        Self::Clock,
     ];
 
     /// Stable lowercase name: the key used in the config file and in JSON.
@@ -192,6 +196,7 @@ impl SectionId {
             Self::Services => "services",
             Self::FailedUnits => "failed_units",
             Self::Reboot => "reboot",
+            Self::Clock => "clock",
         }
     }
 
@@ -350,6 +355,13 @@ pub enum Value {
         /// Devices that work: fewer than `disks` is a degraded array.
         working: u32,
     },
+    /// The kernel's maximum error of the system clock. It says how long ago
+    /// an NTP daemon last corrected the clock, not how wrong the clock is:
+    /// see [`CLOCK_UNSYNC_US`] and [`clock_unsynced_secs`].
+    Clock {
+        /// Microseconds, at most [`CLOCK_UNSYNC_US`].
+        max_error_us: u64,
+    },
     /// Free text taken from the system. Renderers sanitise it.
     Text(String),
     /// Expected but could not be read: rendered as `?`.
@@ -393,6 +405,26 @@ pub const fn temperature_celsius(millicelsius: i32) -> i32 {
     // sum cannot overflow for any reading the parser accepts, and saturates
     // for any other.
     millicelsius.saturating_add(500).div_euclid(1000)
+}
+
+/// Maximum clock error at which the kernel declares the clock not
+/// synchronised (`NTP_PHASE_LIMIT`, 16 s), and its value at boot: the error
+/// never goes above it. Below it, `timedatectl` reports the clock as
+/// synchronised, whatever `STA_UNSYNC` says (chrony sets that flag on a
+/// synchronised clock to keep the kernel from writing the hardware clock).
+pub const CLOCK_UNSYNC_US: u64 = 16_000_000;
+
+/// How fast the kernel raises the maximum clock error when no NTP daemon
+/// corrects it: 500 µs a second, the worst drift it allows (500 ppm).
+pub const CLOCK_DRIFT_US_PER_SEC: u64 = 500;
+
+/// Seconds without an NTP correction that a maximum clock error stands for,
+/// as an upper bound: the daemon leaves a small error after each correction
+/// (a few ms to a few hundred), so the real time is shorter by at most a few
+/// minutes.
+#[must_use]
+pub const fn clock_unsynced_secs(max_error_us: u64) -> u64 {
+    max_error_us / CLOCK_DRIFT_US_PER_SEC
 }
 
 /// One row of a section.

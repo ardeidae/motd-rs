@@ -5,6 +5,8 @@
 machine = "aarch64"
 now = 1795680201
 local_time = "Thu 26 Nov 08:03 GMT"
+# Set by hand (not captured): no NTP correction for about 3 h.
+clock_max_error_us = 6000000
 
 [[sys.interfaces]]
 name = "lo"

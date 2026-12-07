@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde::de::{self, Deserializer, Visitor};
 
+use crate::model::CLOCK_UNSYNC_US;
 use crate::sysroot::Sysroot;
 
 /// The commented default file, printed by `--print-default-config`. A test
@@ -40,6 +41,9 @@ swap        = [80, 90]      # % used. Idle pages are swapped out even with RAM t
 load        = [1.0, 2.0]    # load average per online CPU
 pressure    = [10, 25]      # PSI "some avg10", %
 temperature = [70, 85]      # degrees Celsius
+clock       = [4, 16]       # seconds of maximum clock error, at most 16. Without NTP
+                            # corrections the kernel adds 1 s every 2000 s (4 = ~2 h);
+                            # 16 = not synchronised (also right after boot)
 
 [disks]
 exclude         = ["/boot", "/boot/efi", "/snap/*"]   # mount points; globs: ? and * (* also matches /)
@@ -280,6 +284,8 @@ pub struct Thresholds {
     pub pressure: Levels<u8>,
     /// Degrees Celsius.
     pub temperature: Levels<u8>,
+    /// Seconds of maximum clock error (`adjtimex`), at most 16.
+    pub clock: Levels<u8>,
 }
 
 impl Default for Thresholds {
@@ -292,6 +298,7 @@ impl Default for Thresholds {
             load: levels(1.0, 2.0),
             pressure: levels(10, 25),
             temperature: levels(70, 85),
+            clock: levels(4, 16),
         }
     }
 }
@@ -688,6 +695,13 @@ fn validate(config: &Config) -> Result<(), (&'static str, String)> {
         check_order(key, &levels)?;
     }
     check_order("thresholds.temperature", &t.temperature)?;
+    if u64::from(t.clock.crit) * 1_000_000 > CLOCK_UNSYNC_US {
+        return Err((
+            "thresholds.clock",
+            "the kernel caps the clock error at 16 s: a higher level is never reached".into(),
+        ));
+    }
+    check_order("thresholds.clock", &t.clock)?;
     if !(t.load.warn.is_finite() && t.load.crit.is_finite() && t.load.warn >= 0.0) {
         return Err(("thresholds.load", "must be finite and not negative".into()));
     }
@@ -781,6 +795,7 @@ mod tests {
             [thresholds]
             load = [0.5, 4]
             temperature = [0, 0]
+            clock = [1, 16]
             [disks]
             exclude = []
             include_network = true
@@ -802,6 +817,7 @@ mod tests {
         assert_eq!(display.columns, [Column::Memory]);
         assert_eq!(config.thresholds.load, levels(0.5, 4.0));
         assert_eq!(config.thresholds.temperature, levels(0, 0));
+        assert_eq!(config.thresholds.clock, levels(1, 16));
         assert_eq!(config.disks.exclude.len(), 0);
         assert!(config.disks.include_network);
         assert_eq!(config.disks.max_rows, 3);
@@ -907,6 +923,8 @@ mod tests {
                 "[thresholds]\ntemperature = [90, 80]\n",
                 "thresholds.temperature",
             ),
+            ("[thresholds]\nclock = [8, 4]\n", "thresholds.clock"),
+            ("[thresholds]\nclock = [4, 17]\n", "thresholds.clock"),
             ("[thresholds]\nload = [3.0, 2.0]\n", "thresholds.load"),
             ("[thresholds]\nload = [-1.0, 2.0]\n", "thresholds.load"),
             ("[thresholds]\nload = [1.0, inf]\n", "thresholds.load"),

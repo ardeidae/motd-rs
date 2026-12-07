@@ -14,8 +14,8 @@ use std::fmt::Write as _;
 use std::net::IpAddr;
 
 use crate::model::{
-    Host, Item, Meta, RebootCause, Report, Section, Value, pressure_percent, temperature_celsius,
-    usage_percent,
+    CLOCK_UNSYNC_US, Host, Item, Meta, RebootCause, Report, Section, Value, pressure_percent,
+    temperature_celsius, usage_percent,
 };
 
 /// Version of the document's shape. Raised when a key is removed, renamed or
@@ -189,6 +189,15 @@ fn item(out: &mut String, item: &Item) {
             out.push_str("\"raid\",\"level\":");
             string(out, level);
             let _ = write!(out, ",\"disks\":{disks},\"working\":{working}");
+        }
+        Value::Clock { max_error_us } => {
+            // `synchronised` as `timedatectl` decides it, whatever the
+            // configured levels.
+            let _ = write!(
+                out,
+                "\"clock\",\"max_error_us\":{max_error_us},\"synchronised\":{}",
+                *max_error_us < CLOCK_UNSYNC_US
+            );
         }
         Value::Text(text) => {
             out.push_str("\"text\",\"text\":");
@@ -568,6 +577,40 @@ mod tests {
         assert_eq!(items[0].get("working").u64(), 1);
         assert_eq!(items[0].get("status").str(), "crit");
         assert_eq!(items[1].get("type").str(), "missing");
+    }
+
+    #[test]
+    fn clock() {
+        let report = Report {
+            sections: vec![Section::new(
+                SectionId::Clock,
+                vec![
+                    item(
+                        "sync",
+                        Value::Clock {
+                            max_error_us: 4_500_000,
+                        },
+                        Status::Warn,
+                    ),
+                    item(
+                        "sync",
+                        Value::Clock {
+                            max_error_us: 16_000_000,
+                        },
+                        Status::Crit,
+                    ),
+                ],
+            )],
+            ..Report::default()
+        };
+        let doc = parse(&render(&report)).unwrap();
+        let items = doc.get("sections").get("clock").get("items").items();
+        assert_eq!(items[0].get("type").str(), "clock");
+        assert_eq!(items[0].get("status").str(), "warn");
+        assert_eq!(items[0].get("max_error_us").u64(), 4_500_000);
+        assert!(items[0].get("synchronised").bool());
+        assert_eq!(items[1].get("max_error_us").u64(), 16_000_000);
+        assert!(!items[1].get("synchronised").bool());
     }
 
     #[test]

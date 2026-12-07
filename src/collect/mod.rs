@@ -19,6 +19,7 @@ use crate::sys::Sys;
 use crate::sysroot::Sysroot;
 use crate::systemd::{Systemd, SystemdError};
 
+pub mod clock;
 pub mod container;
 pub mod disks;
 pub mod failed_units;
@@ -66,6 +67,13 @@ pub enum CollectError {
         /// The underlying error.
         source: io::Error,
     },
+    /// A system call it cannot work without failed.
+    Syscall {
+        /// Name of the call (`adjtimex`).
+        call: &'static str,
+        /// The underlying error.
+        source: io::Error,
+    },
     /// A file it cannot work without is malformed.
     Parse(ParseError),
     /// The data source does not exist on this system (no systemd, …).
@@ -79,7 +87,7 @@ impl CollectError {
     #[must_use]
     pub const fn reason(&self) -> &'static str {
         match self {
-            Self::Io { .. } => "unreadable",
+            Self::Io { .. } | Self::Syscall { .. } => "unreadable",
             Self::Parse(_) => "unparsable",
             Self::Unavailable(what) => what,
             Self::Bus(_) => "bus error",
@@ -91,6 +99,7 @@ impl fmt::Display for CollectError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io { path, source } => write!(f, "cannot read {path}: {source}"),
+            Self::Syscall { call, source } => write!(f, "{call} failed: {source}"),
             Self::Parse(err) => err.fmt(f),
             Self::Unavailable(what) => f.write_str(what),
             Self::Bus(err) => err.fmt(f),
@@ -101,7 +110,7 @@ impl fmt::Display for CollectError {
 impl std::error::Error for CollectError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Io { source, .. } => Some(source),
+            Self::Io { source, .. } | Self::Syscall { source, .. } => Some(source),
             Self::Parse(err) => Some(err),
             Self::Unavailable(_) => None,
             Self::Bus(err) => Some(err),
@@ -375,5 +384,11 @@ mod tests {
             source: io::Error::from(io::ErrorKind::NotFound),
         };
         assert!(io.to_string().starts_with("cannot read /proc/meminfo: "));
+        let call = CollectError::Syscall {
+            call: "adjtimex",
+            source: io::Error::from(io::ErrorKind::PermissionDenied),
+        };
+        assert_eq!(call.reason(), "unreadable");
+        assert!(call.to_string().starts_with("adjtimex failed: "));
     }
 }

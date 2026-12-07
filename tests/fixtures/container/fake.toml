@@ -5,6 +5,8 @@
 machine = "x86_64"
 now = 1795610123
 local_time = "Wed 25 Nov 12:35 UTC"
+# Set by hand (not captured): synchronised.
+clock_max_error_us = 180000
 
 [[sys.interfaces]]
 name = "lo"

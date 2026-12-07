@@ -482,6 +482,30 @@ fn without_timings(doc: &Json) -> Vec<(&str, &Json)> {
 }
 
 #[test]
+fn json_clock_of_captured_machines() {
+    // The clock as `timedatectl` sees it, and judged by the levels: rpi5
+    // drifts for about 3 h (warn), rhel8 just booted and is not synchronised
+    // yet (crit).
+    for (name, max_error_us, synchronised, status) in [
+        ("rpi4-ubuntu", 458_000, true, "ok"),
+        ("rpi5", 6_000_000, true, "warn"),
+        ("rhel8", 16_000_000, false, "crit"),
+    ] {
+        let doc = run_json(&["--sysroot", &fixture(name)]);
+        let clock = doc.get("sections").get("clock");
+        assert_eq!(clock.get("status").str(), status, "{name}");
+        let sync = &clock.get("items").items()[0];
+        assert_eq!(sync.get("max_error_us").u64(), max_error_us, "{name}");
+        assert_eq!(sync.get("synchronised").bool(), synchronised, "{name}");
+    }
+    // No adjtimex answer: unknown, with the reason.
+    let doc = run_json(&["--sysroot", &fixture("minimal")]);
+    let clock = doc.get("sections").get("clock");
+    assert_eq!(clock.get("status").str(), "unknown");
+    assert_eq!(clock.get("error").str(), "unreadable");
+}
+
+#[test]
 fn json_output_of_captured_machines() {
     for (name, status) in [
         ("minimal", "unknown"),
@@ -508,12 +532,13 @@ fn json_output_of_captured_machines() {
                 "ports",
                 "services",
                 "failed_units",
-                "reboot"
+                "reboot",
+                "clock"
             ],
             "{name}: every section, whatever the display columns"
         );
         let timings = doc.get("meta").get("timings").items();
-        assert_eq!(timings.len(), 12, "{name}");
+        assert_eq!(timings.len(), 13, "{name}");
     }
 
     // md1 lost one of its two mirrors.

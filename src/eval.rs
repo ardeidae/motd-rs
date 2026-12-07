@@ -60,6 +60,13 @@ fn judge(
         (_, _, &Value::State(state)) => Some(watched(state)),
         (_, _, Value::Reboot(cause)) => Some(reboot(cause)),
         (_, _, &Value::Raid { disks, working, .. }) => Some(raid(disks, working)),
+        (_, _, &Value::Clock { max_error_us }) => Some(level(
+            max_error_us,
+            &Levels {
+                warn: u64::from(thresholds.clock.warn) * 1_000_000,
+                crit: u64::from(thresholds.clock.crit) * 1_000_000,
+            },
+        )),
         _ => None,
     }
 }
@@ -490,6 +497,24 @@ mod tests {
         assert_eq!(judged(4, 4), Some(Status::Ok));
         assert_eq!(judged(4, 3), Some(Status::Crit));
         assert_eq!(judged(2, 0), Some(Status::Crit));
+    }
+
+    #[test]
+    fn clock_error_in_whole_seconds_against_its_levels() {
+        let judged = |max_error_us| {
+            judge(
+                SectionId::Clock,
+                "sync",
+                &Value::Clock { max_error_us },
+                &Thresholds::default(),
+            )
+        };
+        assert_eq!(judged(0), Some(Status::Ok));
+        assert_eq!(judged(3_999_999), Some(Status::Ok));
+        assert_eq!(judged(4_000_000), Some(Status::Warn));
+        assert_eq!(judged(15_999_999), Some(Status::Warn));
+        // The kernel's limit, and its value at boot: not synchronised.
+        assert_eq!(judged(16_000_000), Some(Status::Crit));
     }
 
     #[test]
