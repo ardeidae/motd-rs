@@ -1,0 +1,40 @@
+# motd-rs configuration. Every key is optional: a missing key keeps the
+# default shown here. Search order: --config <file>, $MOTD_RS_CONFIG,
+# $XDG_CONFIG_HOME/motd-rs/config.toml (not for root), /etc/motd-rs/config.toml.
+
+[display]
+width    = "auto"    # "auto" (terminal width, 100 when not a terminal) or a number >= 20
+icons    = "ascii"   # "ascii" | "nerd" (Nerd Font glyphs, same layout)
+color    = "auto"    # "auto" (terminal only; NO_COLOR, CLICOLOR_FORCE, TERM=dumb honoured) | "always" | "never"
+charset  = "auto"    # "auto" (from LC_ALL / LC_CTYPE / LANG) | "utf8" | "ascii"
+header   = ["host", "net", "users", "load", "temp", "pressure", "alerts"]
+columns  = ["disks", "memory", "services", "ports"]
+alerts   = ["reboot", "raid", "failed_units", "clock", "inodes"]   # a rejected config file is always shown
+
+# [warn, crit]. A value at or above warn is shown as a warning, at or above
+# crit as critical. 0 is valid (always at least a warning).
+[thresholds]
+disk        = [80, 90]      # % of space used
+inodes      = [80, 90]      # % of inodes used
+memory      = [80, 90]      # % used: (MemTotal - MemAvailable) / MemTotal
+swap        = [80, 90]      # % used. Idle pages are swapped out even with RAM to
+                            # spare, so a low share is normal: see pressure
+load        = [1.0, 2.0]    # load average per online CPU
+pressure    = [10, 25]      # PSI "some avg10", %
+temperature = [70, 85]      # degrees Celsius
+clock       = [4, 16]       # seconds of maximum clock error, at most 16. Without NTP
+                            # corrections the kernel adds 1 s every 2000 s (4 = ~2 h);
+                            # 16 = not synchronised (also right after boot)
+
+[disks]
+exclude         = ["/boot", "/boot/efi", "/snap/*"]   # mount points; globs: ? and * (* also matches /)
+include_network = false                               # NFS, CIFS, ... (statvfs can hang)
+max_rows        = 8                                   # rows shown; the rest is summarised as "+N more"
+
+[services]
+watch = []             # systemd units ("sshd", ".service" implied) or "process:<name>"
+
+[ports]
+watch = []             # "22/tcp", "22/tcp6", "53/udp", "53/udp6". Any local address counts;
+                       # "22/tcp" is also met by a dual-stack socket on "::" (it accepts IPv4),
+                       # unless net.ipv6.bindv6only = 1

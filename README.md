@@ -62,15 +62,20 @@ Raspberry Pi), downloadable from the run's artifacts. Release binaries and
 
 ### Show it at login
 
-Until packaged scripts are available, a profile script is enough. It runs
-for interactive login shells, in your terminal, and respects `~/.hushlogin`:
+Until packages exist, install one of the scripts from [`packaging/`](packaging),
+then the default config file if you want to change it:
 
-```sh
-# /etc/profile.d/motd-rs.sh
-case $- in
-  *i*) if [ ! -f "$HOME/.hushlogin" ] && command -v motd-rs >/dev/null; then motd-rs; fi ;;
-esac
-```
+- **Debian, Ubuntu**: [`packaging/update-motd.d/50-motd-rs`](packaging/update-motd.d/50-motd-rs)
+  as `/etc/update-motd.d/50-motd-rs` (executable). `pam_motd` runs it at each login, with
+  colours and UTF-8. To hide the stock messages, `chmod -x` the other scripts there
+  rather than deleting them.
+- **Other distributions**: [`packaging/profile.d/motd-rs.sh`](packaging/profile.d/motd-rs.sh)
+  as `/etc/profile.d/motd-rs.sh`. It runs in your terminal when an interactive login
+  shell starts, once per session (not again in tmux panes or `bash -l`), and stays quiet
+  when `~/.hushlogin` exists.
+- **Config**: [`packaging/config.toml`](packaging/config.toml) as
+  `/etc/motd-rs/config.toml`: every default, commented (the same as
+  `motd-rs --print-default-config`).
 
 ## Usage
 

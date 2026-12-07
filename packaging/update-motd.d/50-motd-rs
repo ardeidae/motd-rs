@@ -1,0 +1,15 @@
+#!/bin/sh
+# /etc/update-motd.d/50-motd-rs: run by pam_motd at each login (Debian,
+# Ubuntu), as root. Its output goes to /run/motd.dynamic, which the login
+# program then prints to the user's terminal.
+#
+# pam_motd gives no terminal and often no locale, so "auto" would mean no
+# colour and ASCII text. The login terminal is almost always a colour,
+# UTF-8 one: ask for both through the environment rather than with --color
+# and --charset, so that "color" and "charset" in the config file still win.
+# To stop it, chmod -x this file.
+command -v motd-rs >/dev/null 2>&1 || exit 0
+CLICOLOR_FORCE=1
+LC_ALL=C.UTF-8
+export CLICOLOR_FORCE LC_ALL
+exec motd-rs
