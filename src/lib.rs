@@ -115,7 +115,7 @@ pub fn run(options: &Options) -> Result<String, Error> {
         Box::new(collect::users::Users),
         Box::new(collect::ports::Ports::new(&config.ports)),
         Box::new(collect::services::Services::new(&config.services)),
-        Box::new(collect::failed_units::FailedUnits::new(&config.services)),
+        Box::new(collect::failed_units::FailedUnits),
         Box::new(collect::reboot::Reboot),
         Box::new(collect::clock::Clock),
     ];
@@ -142,6 +142,7 @@ pub fn run(options: &Options) -> Result<String, Error> {
         disk_rows: usize::from(config.disks.max_rows.max(1)),
         header: &display.header,
         columns: &display.columns,
+        alerts: &display.alerts,
         glyphs: render::Glyphs::new(display.icons, charset),
         // A file written with `--output` is not the terminal running the
         // command, even when stdout is one.

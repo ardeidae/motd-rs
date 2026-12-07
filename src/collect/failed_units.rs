@@ -1,40 +1,24 @@
 //! Every failed systemd unit, watched or not, for the alert line.
 
 use crate::collect::{CollectError, Collector, Ctx};
-use crate::config;
 use crate::model::{Item, SectionId, ServiceState, Value};
 use crate::systemd::SystemdError;
 
 /// The `failed_units` section: one item per unit in the `failed` state,
 /// labelled like a service row (`.service` left out), sorted by name.
 #[derive(Debug)]
-pub struct FailedUnits {
-    enabled: bool,
-}
-
-impl FailedUnits {
-    /// Asks systemd only when `services.failed_units` is on.
-    #[must_use]
-    pub const fn new(config: &config::Services) -> Self {
-        Self {
-            enabled: config.failed_units,
-        }
-    }
-}
+pub struct FailedUnits;
 
 impl Collector for FailedUnits {
     fn id(&self) -> SectionId {
         SectionId::FailedUnits
     }
 
-    /// Turned off, or without systemd (containers, other init systems): no
-    /// item, as there is nothing to report. A section error there would make
-    /// every such machine `unknown` as a whole. A call that fails is an
+    /// Without systemd (containers, other init systems): no item, as there
+    /// is nothing to report. A section error there would make every such
+    /// machine `unknown` as a whole. A call that fails is an
     /// error: failed units may exist and are not known.
     fn collect(&self, ctx: &Ctx) -> Result<Vec<Item>, CollectError> {
-        if !self.enabled {
-            return Ok(Vec::new());
-        }
         let mut units = match ctx.systemd.query(&[], true) {
             Ok(answer) => answer.failed,
             Err(SystemdError::Unavailable(_)) => return Ok(Vec::new()),
@@ -60,8 +44,6 @@ mod tests {
     use crate::sys::{FakeSys, Sys};
     use crate::sysroot::Sysroot;
     use crate::systemd::{FakeSystemd, NoSystemd, Session, Systemd, UnitStatus, UnitsAnswer};
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn ctx(systemd: Box<dyn Systemd>) -> Ctx {
         let sys: Box<dyn Sys> = Box::new(FakeSys::default());
@@ -86,9 +68,9 @@ mod tests {
         items.iter().map(|i| i.label.as_str()).collect()
     }
 
-    /// Answers with a fixed result and counts the queries.
+    /// Answers with a fixed result.
     #[derive(Debug, Clone)]
-    struct Answer(Result<UnitsAnswer, SystemdError>, Arc<AtomicUsize>);
+    struct Answer(Result<UnitsAnswer, SystemdError>);
 
     impl Systemd for Answer {
         fn query(
@@ -97,7 +79,6 @@ mod tests {
             with_failed: bool,
         ) -> Result<UnitsAnswer, SystemdError> {
             assert!(watched.is_empty() && with_failed);
-            self.1.fetch_add(1, Ordering::SeqCst);
             self.0.clone()
         }
 
@@ -117,9 +98,7 @@ mod tests {
                 unit("cron.service", "inactive"),
             ],
         };
-        let items = FailedUnits { enabled: true }
-            .collect(&ctx(Box::new(systemd)))
-            .unwrap();
+        let items = FailedUnits.collect(&ctx(Box::new(systemd))).unwrap();
         assert_eq!(labels(&items), ["app@1", "mnt-nas.mount", "zz-backup"]);
         assert!(
             items
@@ -134,41 +113,21 @@ mod tests {
             watched: Vec::new(),
             failed: vec![unit("b.service", "failed"), unit("b.service", "failed")],
         };
-        let systemd = Answer(Ok(answer), Arc::default());
-        let items = FailedUnits { enabled: true }
-            .collect(&ctx(Box::new(systemd)))
-            .unwrap();
+        let systemd = Answer(Ok(answer));
+        let items = FailedUnits.collect(&ctx(Box::new(systemd))).unwrap();
         assert_eq!(labels(&items), ["b"]);
     }
 
     #[test]
     fn no_systemd_is_nothing_to_report() {
-        let items = FailedUnits { enabled: true }
-            .collect(&ctx(Box::new(NoSystemd)))
-            .unwrap();
+        let items = FailedUnits.collect(&ctx(Box::new(NoSystemd))).unwrap();
         assert_eq!(items, []);
     }
 
     #[test]
     fn failed_call_is_a_section_error() {
-        let systemd = Answer(Err(SystemdError::Call("boom".into())), Arc::default());
-        let err = FailedUnits { enabled: true }
-            .collect(&ctx(Box::new(systemd)))
-            .unwrap_err();
+        let systemd = Answer(Err(SystemdError::Call("boom".into())));
+        let err = FailedUnits.collect(&ctx(Box::new(systemd))).unwrap_err();
         assert_eq!(err.reason(), "bus error");
-    }
-
-    #[test]
-    fn turned_off_asks_nothing() {
-        let count = Arc::new(AtomicUsize::new(0));
-        let systemd = Answer(Ok(UnitsAnswer::default()), Arc::clone(&count));
-        let items = FailedUnits::new(&config::Services {
-            failed_units: false,
-            ..config::Services::default()
-        })
-        .collect(&ctx(Box::new(systemd)))
-        .unwrap();
-        assert_eq!(items, []);
-        assert_eq!(count.load(Ordering::SeqCst), 0);
     }
 }

@@ -24,7 +24,7 @@ the day.
 |---|---|
 | Host | hostname, OS, kernel, architecture, uptime, local date |
 | Activity | default-route interface and its addresses, logged-in users and sessions, process count, load average (1, 5, 15 min) per online CPU, CPU temperature (`temp`, in °C: Intel package sensor, AMD/Intel CPU driver, or the CPU zone of an ARM board; hidden without a CPU sensor, as in most virtual machines), pressure stall information (`psi`: share of the last 10 s that tasks spent waiting for CPU, memory and I/O; kernel 4.20 or later, hidden when the kernel does not provide it, as on RHEL 8 by default) |
-| Alerts | shown only when something has no row of its own below, each after a `!!` marker (a warning sign with Nerd Font icons): a rejected config file; `reboot required` (yellow) when a package asked for it (`/run/reboot-required`, Debian and Ubuntu) or a newer kernel of the running flavour is installed (any distribution; not checked inside a container, which runs the host's kernel), red with `(running kernel removed)` when the running kernel's modules are gone; a degraded software RAID array (`md1 raid1 degraded 1/2`: working devices out of the array's, from `/proc/mdstat`); the systemd units in the `failed` state that you do not watch (`4 failed units: backup, …`; `failed_units = false` in `[services]` turns it off); `clock not synchronised` when no NTP daemon (chrony, ntpd, systemd-timesyncd) has corrected the system clock, read from the kernel like `timedatectl` does: red when the clock is not synchronised (never since boot, or no correction for about 9 hours), yellow with the estimated time (`for about 3h`) when corrections stopped more than about 2 hours ago (`clock` in `[thresholds]`; inside a container, the host's clock); an inode table over its critical threshold, and the critical rows of a column left out of `columns`. A problem shown in a column (a full disk, a stopped service, a closed port) is not repeated here: its row is red |
+| Alerts | shown only when something has no row of its own below, each after a `!!` marker (a warning sign with Nerd Font icons): a rejected config file; `reboot required` (yellow) when a package asked for it (`/run/reboot-required`, Debian and Ubuntu) or a newer kernel of the running flavour is installed (any distribution; not checked inside a container, which runs the host's kernel), red with `(running kernel removed)` when the running kernel's modules are gone; a degraded software RAID array (`md1 raid1 degraded 1/2`: working devices out of the array's, from `/proc/mdstat`); the systemd units in the `failed` state that you do not watch (`4 failed units: backup, …`); `clock not synchronised` when no NTP daemon (chrony, ntpd, systemd-timesyncd) has corrected the system clock, read from the kernel like `timedatectl` does: red when the clock is not synchronised (never since boot, or no correction for about 9 hours), yellow with the estimated time (`for about 3h`) when corrections stopped more than about 2 hours ago (`clock` in `[thresholds]`; inside a container, the host's clock); an inode table over its critical threshold, and the critical rows of a column left out of `columns`. Each alert but the config one can be turned off in `alerts` (`[display]`). A problem shown in a column (a full disk, a stopped service, a closed port) is not repeated here: its row is red |
 | Disks | one row per real filesystem: usage bar, percentage, size |
 | Memory | RAM (from `MemAvailable`, so the cache does not count as used), swap (`none` when there is none), cache, buffers |
 | Services | the systemd units and processes you ask it to watch |
@@ -139,6 +139,7 @@ color    = "auto"    # "auto" (terminal only; NO_COLOR, CLICOLOR_FORCE, TERM=dum
 charset  = "auto"    # "auto" (from LC_ALL / LC_CTYPE / LANG) | "utf8" | "ascii"
 header   = ["host", "net", "users", "load", "temp", "pressure", "alerts"]
 columns  = ["disks", "memory", "services", "ports"]
+alerts   = ["reboot", "raid", "failed_units", "clock", "inodes"]   # a rejected config file is always shown
 
 # [warn, crit]. A value at or above warn is shown as a warning, at or above
 # crit as critical. 0 is valid (always at least a warning).
@@ -161,8 +162,7 @@ include_network = false                               # NFS, CIFS, ... (statvfs 
 max_rows        = 8                                   # rows shown; the rest is summarised as "+N more"
 
 [services]
-watch        = []      # systemd units ("sshd", ".service" implied) or "process:<name>"
-failed_units = true    # alert on failed units that are not watched (watched ones have a row)
+watch = []             # systemd units ("sshd", ".service" implied) or "process:<name>"
 
 [ports]
 watch = []             # "22/tcp", "22/tcp6", "53/udp", "53/udp6". Any local address counts;

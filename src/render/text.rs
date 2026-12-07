@@ -5,7 +5,7 @@
 //! therefore never have to measure escapes, and no line is ever wider than
 //! the requested width.
 
-use crate::config::{Column, HeaderItem};
+use crate::config::{AlertItem, Column, HeaderItem};
 use crate::model::{
     RebootCause, Report, Section, SectionId, ServiceState, Status, Value, clock_unsynced_secs,
     load_items, memory_items, pressure_items, pressure_percent, temperature_celsius, users_items,
@@ -54,6 +54,8 @@ pub struct TextOptions<'a> {
     pub header: &'a [HeaderItem],
     /// Grid columns, in order.
     pub columns: &'a [Column],
+    /// Alerts shown in the alert line (the config error always is).
+    pub alerts: &'a [AlertItem],
     /// Icon set.
     pub glyphs: Glyphs,
     /// Colours, or none.
@@ -500,10 +502,19 @@ fn alerts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
             .plain(CONFIG_ALERT);
         parts.push(line);
     }
-    parts.extend(reboot_alert(report, options));
-    parts.extend(raid_alerts(report, options));
-    parts.extend(failed_units_alert(report, options));
-    parts.extend(clock_alert(report, options));
+    let on = |alert| options.alerts.contains(&alert);
+    if on(AlertItem::Reboot) {
+        parts.extend(reboot_alert(report, options));
+    }
+    if on(AlertItem::Raid) {
+        parts.extend(raid_alerts(report, options));
+    }
+    if on(AlertItem::FailedUnits) {
+        parts.extend(failed_units_alert(report, options));
+    }
+    if on(AlertItem::Clock) {
+        parts.extend(clock_alert(report, options));
+    }
     let grid = [
         (SectionId::Disks, Column::Disks),
         (SectionId::Memory, Column::Memory),
@@ -517,6 +528,7 @@ fn alerts(report: &Report, options: &TextOptions<'_>) -> Vec<Line> {
         let shown = options.columns.contains(&column);
         for item in section.items.iter().filter(|i| i.status == Status::Crit) {
             let (what, value) = match &item.value {
+                Value::Inodes { .. } if !on(AlertItem::Inodes) => continue,
                 Value::Inodes { used, total } => ("inodes ", format_percent(*used, *total)),
                 _ if shown => continue,
                 Value::Usage { used, total } => ("", format_percent(*used, *total)),
@@ -1221,6 +1233,14 @@ mod tests {
 
     const GIB: u64 = 1 << 30;
 
+    const ALL_ALERTS: &[AlertItem] = &[
+        AlertItem::Reboot,
+        AlertItem::Raid,
+        AlertItem::FailedUnits,
+        AlertItem::Clock,
+        AlertItem::Inodes,
+    ];
+
     fn usage(used: u64, total: u64) -> Value {
         Value::Usage { used, total }
     }
@@ -1331,6 +1351,7 @@ mod tests {
                 disk_rows: usize::from(Disks::default().max_rows),
                 header: &display.header,
                 columns: &display.columns,
+                alerts: &display.alerts,
                 glyphs: Glyphs::new(icons, charset),
                 palette: Palette::new(colour),
                 charset,
@@ -1492,6 +1513,7 @@ httpd inactive                    80/tcp    closed
                 disk_rows: 1,
                 header: &[],
                 columns: &[Column::Disks],
+                alerts: ALL_ALERTS,
                 glyphs: Glyphs::new(Icons::Ascii, OutputCharset::Utf8),
                 palette: Palette::new(false),
                 charset: OutputCharset::Utf8,
@@ -1516,6 +1538,7 @@ httpd inactive                    80/tcp    closed
                 disk_rows: 2,
                 header: &[],
                 columns: &[Column::Services],
+                alerts: ALL_ALERTS,
                 glyphs: Glyphs::new(Icons::Ascii, OutputCharset::Utf8),
                 palette: Palette::new(false),
                 charset: OutputCharset::Utf8,
@@ -1719,6 +1742,7 @@ httpd inactive                    80/tcp    closed
                 disk_rows: 8,
                 header: &[HeaderItem::Alerts],
                 columns: &[Column::Memory],
+                alerts: ALL_ALERTS,
                 glyphs: Glyphs::new(Icons::Ascii, OutputCharset::Utf8),
                 palette: Palette::new(false),
                 charset: OutputCharset::Utf8,
@@ -1768,6 +1792,101 @@ httpd inactive                    80/tcp    closed
     }
 
     #[test]
+    fn alerts_left_out_of_the_list_are_hidden_but_not_the_config_error() {
+        let mut report = report();
+        report.meta.config_error = Some("bad key".into());
+        let with = |value, status| {
+            let mut item = Item::new("x", value);
+            item.status = status;
+            item
+        };
+        report.sections.extend([
+            Section::new(
+                SectionId::Reboot,
+                vec![with(
+                    Value::Reboot(RebootCause::Requested {
+                        packages: Vec::new(),
+                    }),
+                    Status::Warn,
+                )],
+            ),
+            Section::new(
+                SectionId::Raid,
+                vec![with(
+                    Value::Raid {
+                        level: "raid1".into(),
+                        disks: 2,
+                        working: 1,
+                    },
+                    Status::Crit,
+                )],
+            ),
+            Section::new(
+                SectionId::FailedUnits,
+                vec![with(Value::State(ServiceState::Failed), Status::Crit)],
+            ),
+            Section::new(
+                SectionId::Clock,
+                vec![with(
+                    Value::Clock {
+                        max_error_us: 16_000_000,
+                    },
+                    Status::Crit,
+                )],
+            ),
+        ]);
+        section_mut(&mut report, SectionId::Disks).items.push(with(
+            Value::Inodes {
+                used: 99,
+                total: 100,
+            },
+            Status::Crit,
+        ));
+        let alerts = |alerts: &[AlertItem]| {
+            render(
+                &report,
+                &TextOptions {
+                    width: 300,
+                    disk_rows: 8,
+                    header: &[HeaderItem::Alerts],
+                    columns: &[],
+                    alerts,
+                    glyphs: Glyphs::new(Icons::Ascii, OutputCharset::Utf8),
+                    palette: Palette::new(false),
+                    charset: OutputCharset::Utf8,
+                },
+            )
+        };
+        let every = [
+            "reboot required",
+            "degraded 1/2",
+            "1 failed unit",
+            "clock not synchronised",
+            "x inodes 99%",
+        ];
+        let out = alerts(ALL_ALERTS);
+        assert!(out.contains(CONFIG_ALERT), "{out}");
+        for alert in every {
+            assert!(out.contains(alert), "{alert}: {out}");
+        }
+        let out = alerts(&[]);
+        assert!(out.contains(CONFIG_ALERT), "{out}");
+        for alert in every {
+            assert!(!out.contains(alert), "{alert}: {out}");
+        }
+        for (index, &item) in ALL_ALERTS.iter().enumerate() {
+            let out = alerts(&[item]);
+            for (other, alert) in every.iter().enumerate() {
+                assert_eq!(
+                    out.contains(alert),
+                    other == index,
+                    "{item:?}, {alert}: {out}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn drift_in_hours_or_minutes() {
         assert_eq!(format_drift(0), "0m");
         assert_eq!(format_drift(2_400), "40m");
@@ -1791,6 +1910,7 @@ httpd inactive                    80/tcp    closed
                     disk_rows: 8,
                     header: &[HeaderItem::Alerts],
                     columns: &[Column::Memory],
+                    alerts: ALL_ALERTS,
                     glyphs: Glyphs::new(Icons::Ascii, OutputCharset::Utf8),
                     palette: Palette::new(false),
                     charset: OutputCharset::Utf8,
@@ -1999,6 +2119,7 @@ httpd inactive                    80/tcp    closed
                 disk_rows: 8,
                 header: &display.header,
                 columns: &display.columns,
+                alerts: &display.alerts,
                 glyphs: Glyphs::new(Icons::Nerd, OutputCharset::Ascii),
                 palette: Palette::new(false),
                 charset: OutputCharset::Ascii,

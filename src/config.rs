@@ -29,6 +29,7 @@ color    = "auto"    # "auto" (terminal only; NO_COLOR, CLICOLOR_FORCE, TERM=dum
 charset  = "auto"    # "auto" (from LC_ALL / LC_CTYPE / LANG) | "utf8" | "ascii"
 header   = ["host", "net", "users", "load", "temp", "pressure", "alerts"]
 columns  = ["disks", "memory", "services", "ports"]
+alerts   = ["reboot", "raid", "failed_units", "clock", "inodes"]   # a rejected config file is always shown
 
 # [warn, crit]. A value at or above warn is shown as a warning, at or above
 # crit as critical. 0 is valid (always at least a warning).
@@ -51,8 +52,7 @@ include_network = false                               # NFS, CIFS, ... (statvfs 
 max_rows        = 8                                   # rows shown; the rest is summarised as "+N more"
 
 [services]
-watch        = []      # systemd units ("sshd", ".service" implied) or "process:<name>"
-failed_units = true    # alert on failed units that are not watched (watched ones have a row)
+watch = []             # systemd units ("sshd", ".service" implied) or "process:<name>"
 
 [ports]
 watch = []             # "22/tcp", "22/tcp6", "53/udp", "53/udp6". Any local address counts;
@@ -96,6 +96,10 @@ pub struct Display {
     pub header: Vec<HeaderItem>,
     /// Grid columns, in order.
     pub columns: Vec<Column>,
+    /// Alerts shown in the alert line. The rejected config alert is not
+    /// listed: it is always shown, since hiding it would hide that the file
+    /// is ignored.
+    pub alerts: Vec<AlertItem>,
 }
 
 impl Default for Display {
@@ -119,6 +123,13 @@ impl Default for Display {
                 Column::Memory,
                 Column::Services,
                 Column::Ports,
+            ],
+            alerts: vec![
+                AlertItem::Reboot,
+                AlertItem::Raid,
+                AlertItem::FailedUnits,
+                AlertItem::Clock,
+                AlertItem::Inodes,
             ],
         }
     }
@@ -235,6 +246,23 @@ pub enum Column {
     Ports,
 }
 
+/// One entry of `alerts`. Turns an alert off in the text output only: the
+/// data is still collected, and the JSON output still carries it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AlertItem {
+    /// `reboot required`.
+    Reboot,
+    /// Degraded software RAID arrays.
+    Raid,
+    /// Failed systemd units that are not watched.
+    FailedUnits,
+    /// `clock not synchronised`.
+    Clock,
+    /// Inode tables over their critical level.
+    Inodes,
+}
+
 /// A `[warn, crit]` pair.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(try_from = "Vec<T>")]
@@ -329,23 +357,11 @@ impl Default for Disks {
 }
 
 /// `[services]`.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Services {
     /// Watched entries, in display order.
     pub watch: Vec<Watched>,
-    /// Alert on the failed units that are not watched: a watched one is
-    /// already red in its own row.
-    pub failed_units: bool,
-}
-
-impl Default for Services {
-    fn default() -> Self {
-        Self {
-            watch: Vec::new(),
-            failed_units: true,
-        }
-    }
 }
 
 /// One `services.watch` entry.
@@ -676,6 +692,9 @@ fn validate(config: &Config) -> Result<(), (&'static str, String)> {
     if has_duplicates(&display.columns) {
         return Err(("display.columns", "lists an entry twice".into()));
     }
+    if has_duplicates(&display.alerts) {
+        return Err(("display.alerts", "lists an entry twice".into()));
+    }
 
     if config.disks.max_rows == 0 {
         return Err(("disks.max_rows", "must be at least 1".into()));
@@ -792,6 +811,7 @@ mod tests {
             charset = "utf8"
             header = ["host", "alerts"]
             columns = ["memory"]
+            alerts = ["clock", "failed_units"]
             [thresholds]
             load = [0.5, 4]
             temperature = [0, 0]
@@ -802,7 +822,6 @@ mod tests {
             max_rows = 3
             [services]
             watch = ["sshd", "ssh.socket", "process:myapp"]
-            failed_units = false
             [ports]
             watch = ["22/tcp", "53/udp6"]
             "#,
@@ -815,6 +834,7 @@ mod tests {
         assert_eq!(display.charset, Charset::Utf8);
         assert_eq!(display.header, [HeaderItem::Host, HeaderItem::Alerts]);
         assert_eq!(display.columns, [Column::Memory]);
+        assert_eq!(display.alerts, [AlertItem::Clock, AlertItem::FailedUnits]);
         assert_eq!(config.thresholds.load, levels(0.5, 4.0));
         assert_eq!(config.thresholds.temperature, levels(0, 0));
         assert_eq!(config.thresholds.clock, levels(1, 16));
@@ -829,7 +849,6 @@ mod tests {
                 Watched::Process("myapp".into()),
             ]
         );
-        assert!(!config.services.failed_units);
         assert_eq!(
             config.ports.watch,
             [
@@ -879,6 +898,9 @@ mod tests {
             "[display]\nwidth = 70000\n",
             "[display]\nheader = [\"disks\"]\n",
             "[display]\ncolumns = [\"host\"]\n",
+            // Always shown: not a choice.
+            "[display]\nalerts = [\"config\"]\n",
+            "[display]\nalerts = [\"failed-units\"]\n",
             "[disks]\nmax_rows = -1\n",
             "[thresholds]\ndisk = [80]\n",
             "[thresholds]\ndisk = [80, 90, 95]\n",
@@ -916,6 +938,10 @@ mod tests {
             (
                 "[display]\ncolumns = [\"disks\", \"disks\"]\n",
                 "display.columns",
+            ),
+            (
+                "[display]\nalerts = [\"clock\", \"clock\"]\n",
+                "display.alerts",
             ),
             ("[thresholds]\ndisk = [90, 80]\n", "thresholds.disk"),
             ("[thresholds]\ninodes = [101, 101]\n", "thresholds.inodes"),
