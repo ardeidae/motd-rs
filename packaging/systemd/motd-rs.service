@@ -1,0 +1,51 @@
+# /usr/lib/systemd/system/motd-rs.service: write the report to
+# /run/motd.d/50-motd-rs, which pam_motd prints at login on systems that read
+# that directory (Fedora, RHEL, Arch; Debian and Ubuntu too, but there the
+# update-motd.d script shows a live report instead). Started by motd-rs.timer.
+#
+# The file is read later, in other terminals: the report asks for colours and
+# UTF-8 through the environment, like the update-motd.d script, so that
+# "color" and "charset" in the config file still win. Its width is 100 unless
+# the config file sets one.
+#
+# Hardening leaves out every option that gives the service its own mount
+# namespace (ProtectSystem, ProtectHome, PrivateTmp, ReadWritePaths, ...):
+# the disks column reads /proc/self/mountinfo and would report the sandbox's
+# mounts, and the kernel check needs /lib/modules. It also leaves out
+# PrivateNetwork (the network line and the ports column read the host's
+# interfaces and /proc/net) and ProtectClock (the clock alert reads the
+# kernel clock state with adjtimex).
+[Unit]
+Description=Write the motd-rs login report to /run/motd.d
+Documentation=https://github.com/ardeidae/motd-rs
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/motd-rs --deadline 1000 --output /run/motd.d/50-motd-rs
+Environment=CLICOLOR_FORCE=1 LC_ALL=C.UTF-8
+# Created when missing; never removed, since other programs write there too.
+RuntimeDirectory=motd.d
+RuntimeDirectoryPreserve=yes
+UMask=0022
+Nice=10
+IOSchedulingClass=idle
+
+# Root, but only to read: CAP_DAC_READ_SEARCH lets statvfs reach mount points
+# under private directories. Writing the file needs no capability (root owns
+# /run/motd.d).
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+# D-Bus (systemd, logind) and the netlink socket behind getifaddrs.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+IPAddressDeny=any
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ProtectHostname=yes
+SystemCallArchitectures=native
+# adjtimex is outside @system-service. A refused call fails with EPERM
+# instead of killing the process: only that section is then unknown.
+SystemCallFilter=@system-service adjtimex
+SystemCallErrorNumber=EPERM

@@ -141,3 +141,54 @@ fn update_motd_script_is_executable() {
         "run-parts skips files that are not executable"
     );
 }
+
+/// The value of the first `key=` line of a systemd unit file.
+fn unit_value(unit: &str, key: &str) -> String {
+    let prefix = format!("{key}=");
+    unit.lines()
+        .find_map(|line| line.strip_prefix(&prefix))
+        .unwrap_or_else(|| panic!("no {key}= line"))
+        .to_owned()
+}
+
+#[test]
+fn systemd_service_command_writes_a_coloured_report() {
+    let scratch = Scratch::new("systemd");
+    let unit = std::fs::read_to_string(script("systemd/motd-rs.service")).unwrap();
+    let exec = unit_value(&unit, "ExecStart");
+    let mut words = exec.split_whitespace();
+    assert_eq!(words.next(), Some("/usr/bin/motd-rs"));
+    let target = scratch.dir.join("50-motd-rs");
+    let args: Vec<String> = words
+        .map(|word| match word {
+            "/run/motd.d/50-motd-rs" => target.to_string_lossy().into_owned(),
+            other => other.to_owned(),
+        })
+        .collect();
+    assert!(args.len() >= 2 && args.contains(&target.to_string_lossy().into_owned()));
+    // The directory pam_motd reads, created by the unit when missing.
+    assert_eq!(unit_value(&unit, "RuntimeDirectory"), "motd.d");
+
+    let mut command = Command::new(env!("CARGO_BIN_EXE_motd-rs"));
+    command
+        .args(&args)
+        .args([
+            "--sysroot",
+            "tests/fixtures/minimal",
+            "--config",
+            "/dev/null",
+        ])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .env_clear();
+    for pair in unit_value(&unit, "Environment").split_whitespace() {
+        let (key, value) = pair.split_once('=').unwrap();
+        command.env(key, value);
+    }
+    let out = command.output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert!(out.stdout.is_empty(), "the report goes to the file only");
+
+    let report = std::fs::read_to_string(&target).unwrap();
+    assert!(report.contains("\x1b["), "coloured, though not a terminal");
+    assert!(report.lines().count() > 1);
+}
