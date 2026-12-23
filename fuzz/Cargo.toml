@@ -1,0 +1,39 @@
+# Fuzz targets, run by scripts/fuzz.sh. A crate of its own, outside the main
+# package, so that nothing here is a dependency of motd-rs.
+[package]
+name = "motd-rs-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+motd-rs = { path = ".." }
+
+# Not a member of a parent workspace.
+[workspace]
+
+[[bin]]
+name = "parsers"
+path = "fuzz_targets/parsers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config"
+path = "fuzz_targets/config.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "text"
+path = "fuzz_targets/text.rs"
+test = false
+doc = false
+bench = false
