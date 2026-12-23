@@ -92,6 +92,9 @@ Whichever way you choose, [`packaging/config.toml`](packaging/config.toml) can b
 `/etc/motd-rs/config.toml` to change the defaults: it lists every one, commented (the same as
 `motd-rs --print-default-config`).
 
+The manual page is [`packaging/motd-rs.1`](packaging/motd-rs.1): copy it to
+`/usr/local/share/man/man1/` for `man motd-rs`.
+
 ## Usage
 
 <!-- begin: motd-rs --help -->

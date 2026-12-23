@@ -1,0 +1,326 @@
+.\" Manual page for motd-rs, installed as /usr/share/man/man1/motd-rs.1.
+.\" Written by hand with the portable man(7) macros. tests/packaging.rs checks
+.\" that it lists every option, every config key with its default, and the
+.\" current version. Look at it with: man ./packaging/motd-rs.1
+.TH MOTD\-RS 1 "2026-12-23" "motd-rs 0.1.0" "User Commands"
+.SH NAME
+motd\-rs \- compact system status for the Linux message of the day
+.SH SYNOPSIS
+.B motd\-rs
+.RI [ OPTIONS ]
+.SH DESCRIPTION
+.B motd\-rs
+prints a short report on the state of the machine: host, network, users, load,
+disks, memory, and the services and ports it is asked to watch.
+It is meant to be shown at login, and it can be run by hand at any time.
+.PP
+It only reads
+.IR /proc ,
+.IR /sys ,
+a few files in
+.I /etc
+and
+.IR /run ,
+and asks
+.BR systemd (1)
+over D\-Bus.
+It starts no other program and changes nothing on the machine; the only file it
+writes is the one given to
+.BR \-\-output .
+.PP
+Colour carries the status: green is fine, yellow is a warning, red is critical,
+and a grey
+.B ?\&
+is unknown.
+Problems that have no row of their own are listed on an alert line, after a
+.B !!\&
+marker (a warning sign with Nerd Font icons).
+Sections are collected separately: one that fails or is too slow shows
+.BR ?\& ,
+and the others are printed as usual.
+Empty sections are hidden.
+.SH OPTIONS
+A value can follow its option as the next argument or after an equals sign
+.RB ( \-\-width\~80
+or
+.BR \-\-width=80 ).
+.BR \-\-width ,
+.BR \-\-icons ,
+.B \-\-color
+and
+.B \-\-charset
+win over the config file.
+.TP
+.BI \-\-config " FILE"
+Read this config file instead of searching for one.
+.TP
+.BI \-\-width " auto\fR|\fPN"
+Output width in columns, at least 20.
+.B auto
+is the width of the terminal, or 100 when there is none and with
+.BR \-\-output .
+.TP
+.BI \-\-icons " ascii\fR|\fPnerd"
+Icon set.
+.B nerd
+needs a Nerd Font in the terminal; the layout is the same.
+.TP
+.BI \-\-color " auto\fR|\fPalways\fR|\fPnever"
+When to use colours.
+.B auto
+uses them on a terminal, but not with
+.BR \-\-output ;
+see also
+.BR NO_COLOR ,
+.B CLICOLOR_FORCE
+and
+.B TERM
+in
+.BR ENVIRONMENT .
+.TP
+.BI \-\-charset " auto\fR|\fPutf8\fR|\fPascii"
+Output character set.
+.B auto
+follows the locale.
+With
+.BR ascii ,
+accented letters lose their accent and other characters become
+.BR ?\& .
+.TP
+.BI \-\-format " text\fR|\fPjson"
+Output format.
+.B json
+prints the whole report for scripts, with raw bytes and seconds; width, icons,
+colour and charset do not apply.
+.TP
+.BI \-\-output " FILE"
+Write the report to
+.I FILE
+instead of the standard output.
+The file is replaced atomically, with mode 0644: a reader never sees half a
+report.
+If
+.I FILE
+is a symbolic link, the link itself is replaced.
+.TP
+.BI \-\-deadline " MS"
+Give up on slow sections after
+.I MS
+milliseconds, from 1 to 10000 (default 250).
+.TP
+.B \-\-check\-config
+Check the config file that a run would use, and print the error if there is
+one.
+.TP
+.B \-\-print\-default\-config
+Print the default config file, with comments.
+.TP
+.BR \-h ", " \-\-help
+Print a short help.
+.TP
+.BR \-V ", " \-\-version
+Print the version.
+.SH CONFIGURATION
+The config file is written in TOML, and every key is optional.
+It is the first of these that exists (see
+.BR FILES ):
+the file given with
+.BR \-\-config ,
+the one named by
+.BR MOTD_RS_CONFIG ,
+the user's own file (not for root), the system one.
+A file named explicitly is the only one considered: if it is missing, that is
+an error.
+.PP
+A broken config file never blocks a login: the defaults are used, and the error
+is shown on the alert line.
+.B motd\-rs \-\-check\-config
+prints it too.
+.PP
+The keys are listed below with their default values.
+.SS [display]
+.TP
+\fBwidth\fR = "auto"
+.TQ
+\fBicons\fR = "ascii"
+.TQ
+\fBcolor\fR = "auto"
+.TQ
+\fBcharset\fR = "auto"
+Same values as the options of the same name.
+A width in columns is a number, without quotes.
+.TP
+\fBheader\fR = ["host", "net", "users", "load", "temp", "pressure", "alerts"]
+Parts shown above the columns.
+.TP
+\fBcolumns\fR = ["disks", "memory", "services", "ports"]
+Columns shown.
+The critical rows of a column left out go to the alert line.
+.TP
+\fBalerts\fR = ["reboot", "raid", "failed_units", "clock", "inodes"]
+Alerts shown.
+A rejected config file is always reported.
+.SS [thresholds]
+Each value is
+.RI [ warn ", " crit ]:
+at or above
+.I warn
+is a warning, at or above
+.I crit
+is critical.
+.TP
+\fBdisk\fR = [80, 90]
+Disk space used, in percent.
+.TP
+\fBinodes\fR = [80, 90]
+Inodes used, in percent.
+.TP
+\fBmemory\fR = [80, 90]
+Memory that is not available, in percent.
+The cache does not count as used.
+.TP
+\fBswap\fR = [80, 90]
+Swap used, in percent.
+.TP
+\fBload\fR = [1.0, 2.0]
+Load average per online CPU.
+.TP
+\fBpressure\fR = [10, 25]
+Share of the last 10 seconds that some tasks spent waiting for CPU, memory or
+I/O, in percent (pressure stall information, kernel 4.20 or later).
+.TP
+\fBtemperature\fR = [70, 85]
+CPU temperature, in degrees Celsius.
+.TP
+\fBclock\fR = [4, 16]
+Largest possible error of the system clock, in seconds, at most 16.
+Without corrections from an NTP daemon, the kernel adds 1 second every 2000
+seconds: 4 is about 2 hours.
+At 16 the clock is not synchronised.
+.SS [disks]
+.TP
+\fBexclude\fR = ["/boot", "/boot/efi", "/snap/*"]
+Mount points to leave out.
+.B ?\&
+matches one character and
+.B *
+any number of them,
+.B /
+included.
+.TP
+\fBinclude_network\fR = false
+Also show network filesystems (NFS, CIFS and so on).
+A server that does not answer makes the whole section time out.
+.TP
+\fBmax_rows\fR = 8
+Most disks shown, the ones in trouble first; a last row counts the others.
+.SS [services]
+.TP
+\fBwatch\fR = []
+What to watch: systemd units
+.RB ( \(dqsshd\(dq ,
+where
+.I .service
+is implied) or processes by name
+.RB ( \(dqprocess:nginx\(dq ).
+.SS [ports]
+.TP
+\fBwatch\fR = []
+Ports that should be listening, on any local address:
+.BR \(dq22/tcp\(dq ,
+.BR \(dq22/tcp6\(dq ,
+.B \(dq53/udp\(dq
+or
+.BR \(dq53/udp6\(dq .
+.B \(dq22/tcp\(dq
+is also met by an IPv6 socket that accepts IPv4 connections.
+.SH EXIT STATUS
+.TP
+.B 0
+Success, even if some sections are unknown or critical, or if the config file
+was rejected.
+.TP
+.B 1
+Wrong command line, or an error found by
+.BR \-\-check\-config .
+.TP
+.B 2
+The report could not be written.
+.SH ENVIRONMENT
+A variable that is set but empty counts as not set.
+.TP
+.B MOTD_RS_CONFIG
+Config file to use when
+.B \-\-config
+is not given.
+.TP
+.BR XDG_CONFIG_HOME ", " HOME
+Where the user's own config file is.
+.TP
+.B NO_COLOR
+No colours when the colour mode is
+.BR auto .
+.TP
+.B CLICOLOR_FORCE
+Colours even when the output is not a terminal, in mode
+.BR auto ,
+unless the value is 0 or
+.B NO_COLOR
+is set.
+.TP
+.B TERM
+.B dumb
+means no colours in mode
+.BR auto ,
+unless
+.B CLICOLOR_FORCE
+asks for them.
+.TP
+.BR LC_ALL ", " LC_CTYPE ", " LANG
+The first one that is set gives the character set, in mode
+.BR auto .
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/motd\-rs/config.toml
+The user's own config file, not read for root.
+.I \(ti/.config
+is used when
+.B XDG_CONFIG_HOME
+is not set.
+.TP
+.I /etc/motd\-rs/config.toml
+The system config file.
+.SH EXAMPLES
+Start a config file from the defaults, then check it:
+.PP
+.RS 4
+.EX
+motd\-rs \-\-print\-default\-config > /etc/motd\-rs/config.toml
+motd\-rs \-\-check\-config
+.EE
+.RE
+.PP
+List the memory values from a script:
+.PP
+.RS 4
+.EX
+motd\-rs \-\-format json | jq \(aq.sections.memory.items[]\(aq
+.EE
+.RE
+.PP
+Write a report for
+.BR pam_motd (8)
+to show at login:
+.PP
+.RS 4
+.EX
+motd\-rs \-\-color always \-\-output /run/motd.d/50\-motd\-rs.motd
+.EE
+.RE
+.SH SEE ALSO
+.BR motd (5),
+.BR pam_motd (8),
+.BR systemd (1),
+.BR proc (5)
+.PP
+https://github.com/ardeidae/motd\-rs

@@ -3,6 +3,10 @@
 //! `motd-rs --print-default-config` prints (itself tested to parse to the
 //! built-in defaults), so the installed file documents the real defaults.
 //! `UPDATE_GOLDEN=1 cargo test --test packaging` rewrites it.
+//!
+//! The login scripts and the systemd service are run with a fake or real
+//! binary, and the hand-written man page is compared with `--help` and the
+//! default config.
 
 use std::path::Path;
 use std::process::Command;
@@ -192,4 +196,99 @@ fn systemd_service_command_writes_a_coloured_report() {
     let report = std::fs::read_to_string(&target).unwrap();
     assert!(report.contains("\x1b["), "coloured, though not a terminal");
     assert!(report.lines().count() > 1);
+}
+
+/// The man page as plain text: comments dropped, and the few roff escapes
+/// it uses replaced by what they print.
+fn man_page() -> String {
+    let page = std::fs::read_to_string(script("motd-rs.1")).unwrap();
+    let mut text = String::new();
+    for line in page.lines().filter(|line| !line.starts_with(".\\\"")) {
+        text.push_str(line);
+        text.push('\n');
+    }
+    for (escape, printed) in [
+        ("\\fB", ""),
+        ("\\fI", ""),
+        ("\\fR", ""),
+        ("\\fP", ""),
+        ("\\-", "-"),
+    ] {
+        text = text.replace(escape, printed);
+    }
+    text
+}
+
+/// The lines of the section `title` (`.SH`), up to the next one.
+fn man_section<'a>(page: &'a str, title: &str) -> Vec<&'a str> {
+    let heading = format!(".SH {title}");
+    let lines: Vec<&str> = page
+        .lines()
+        .skip_while(|line| *line != heading)
+        .skip(1)
+        .take_while(|line| !line.starts_with(".SH "))
+        .collect();
+    assert!(!lines.is_empty(), "no section {title}");
+    lines
+}
+
+#[test]
+fn man_page_lists_the_options_of_help() {
+    // `--help`: "  -h, --help   …" or "      --config <FILE>   …".
+    let mut expected: Vec<&str> = motd_rs::cli::HELP
+        .lines()
+        .filter(|line| line.starts_with("  ") && line.trim_start().starts_with('-'))
+        .filter_map(|line| line.split_whitespace().find(|word| word.starts_with("--")))
+        .collect();
+    // The man page: the line after each `.TP`, ".BI --config …".
+    let page = man_page();
+    let options = man_section(&page, "OPTIONS");
+    let mut listed: Vec<&str> = options
+        .windows(2)
+        .filter(|pair| pair[0] == ".TP")
+        .map(|pair| {
+            pair[1]
+                .split_whitespace()
+                .find(|word| word.starts_with("--"))
+                .unwrap_or_else(|| panic!("no long option in {:?}", pair[1]))
+        })
+        .collect();
+    assert!(expected.len() > 5, "--help not understood: {expected:?}");
+    expected.sort_unstable();
+    listed.sort_unstable();
+    assert_eq!(listed, expected, "packaging/motd-rs.1 and --help differ");
+}
+
+#[test]
+fn man_page_lists_the_config_keys_and_defaults() {
+    // Both sides become "[table]" and "key = value" lines, in file order.
+    let expected: Vec<String> = motd_rs::config::DEFAULT_CONFIG
+        .lines()
+        .map(|line| line.split('#').next().unwrap_or_default())
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|line| !line.is_empty())
+        .collect();
+    let page = man_page();
+    let listed: Vec<String> = man_section(&page, "CONFIGURATION")
+        .windows(2)
+        .filter_map(|pair| match pair {
+            [".TP" | ".TQ", entry] => Some((*entry).to_owned()),
+            [_, entry] => entry.strip_prefix(".SS ").map(str::to_owned),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        listed, expected,
+        "packaging/motd-rs.1 and --print-default-config differ"
+    );
+}
+
+#[test]
+fn man_page_is_ascii_and_names_the_current_version() {
+    let page = man_page();
+    // Old man(1) versions guess the encoding of anything else.
+    assert!(page.is_ascii());
+    let version = concat!("\"motd-rs ", env!("CARGO_PKG_VERSION"), "\"");
+    let title = page.lines().find(|line| line.starts_with(".TH ")).unwrap();
+    assert!(title.contains(version), "{title:?} does not say {version}");
 }
