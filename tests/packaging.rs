@@ -5,8 +5,8 @@
 //! `UPDATE_GOLDEN=1 cargo test --test packaging` rewrites it.
 //!
 //! The login scripts and the systemd service are run with a fake or real
-//! binary, and the hand-written man page is compared with `--help` and the
-//! default config.
+//! binary, and the hand-written man page and shell completions are compared
+//! with `--help` and the default config.
 
 use std::path::Path;
 use std::process::Command;
@@ -291,4 +291,143 @@ fn man_page_is_ascii_and_names_the_current_version() {
     let version = concat!("\"motd-rs ", env!("CARGO_PKG_VERSION"), "\"");
     let title = page.lines().find(|line| line.starts_with(".TH ")).unwrap();
     assert!(title.contains(version), "{title:?} does not say {version}");
+}
+
+/// The options of `--help`, sorted, each with the fixed values it takes:
+/// `--width <auto|N>` gives `("--width", "auto")`, `--config <FILE>` gives
+/// `("--config", "FILE")` and an option without a value `("--help", "")`.
+/// Placeholders are in capitals; one next to fixed values is left out.
+fn help_options() -> Vec<(String, String)> {
+    let mut options: Vec<(String, String)> = motd_rs::cli::HELP
+        .lines()
+        .filter(|line| line.starts_with("  ") && line.trim_start().starts_with('-'))
+        .map(|line| {
+            let mut words = line
+                .split_whitespace()
+                .skip_while(|word| !word.starts_with("--"));
+            let option = words.next().unwrap().to_owned();
+            let values = words
+                .next()
+                .and_then(|word| word.strip_prefix('<')?.strip_suffix('>'))
+                .unwrap_or_default();
+            let fixed: Vec<&str> = values
+                .split('|')
+                .filter(|value| !value.chars().any(|c| c.is_ascii_uppercase()))
+                .collect();
+            let values = if fixed.is_empty() {
+                values.to_owned()
+            } else {
+                fixed.join(" ")
+            };
+            (option, values)
+        })
+        .collect();
+    assert!(
+        options.len() > 5 && options.contains(&("--width".into(), "auto".into())),
+        "--help not understood: {options:?}"
+    );
+    options.sort_unstable();
+    options
+}
+
+fn completion(name: &str) -> String {
+    std::fs::read_to_string(script(&format!("completions/{name}"))).unwrap()
+}
+
+/// What the bash function answers for these words, the last being completed.
+/// `compopt` only works during a real completion: a fake prints its arguments.
+fn bash_completes(words: &[&str]) -> String {
+    let out = Command::new("bash")
+        .args([
+            "--norc",
+            "-c",
+            "compopt() { echo \"compopt $*\"; }; . \"$1\"; shift
+             COMP_WORDS=(\"$@\"); COMP_CWORD=$(($# - 1)); _motd_rs; echo \"${COMPREPLY[*]}\"",
+            "bash",
+            &script("completions/motd-rs.bash"),
+        ])
+        .args(words)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success() && out.stderr.is_empty(),
+        "{words:?}: {out:?}"
+    );
+    String::from_utf8(out.stdout).unwrap().trim().to_owned()
+}
+
+#[test]
+fn bash_completion_offers_the_options_and_values_of_help() {
+    let options = help_options();
+    let answer = bash_completes(&["motd-rs", "--"]);
+    let mut listed: Vec<&str> = answer.split_whitespace().collect();
+    listed.sort_unstable();
+    let expected: Vec<&str> = options.iter().map(|(option, _)| option.as_str()).collect();
+    assert_eq!(listed, expected);
+
+    for (option, values) in &options {
+        let expected = match values.as_str() {
+            "" => continue,
+            "FILE" => "compopt -o default",
+            "MS" => "",
+            values => values,
+        };
+        assert_eq!(bash_completes(&["motd-rs", option, ""]), expected);
+        // Bash makes a word of its own of the equals sign.
+        assert_eq!(bash_completes(&["motd-rs", option, "="]), expected);
+    }
+    assert_eq!(bash_completes(&["motd-rs", "--color", "al"]), "always");
+    assert_eq!(bash_completes(&["motd-rs", "--color", "=", "n"]), "never");
+    assert_eq!(bash_completes(&["motd-rs", "--check"]), "--check-config");
+}
+
+/// Zsh and fish may be missing where the tests run: their files are declarative
+/// enough to be compared as text.
+#[test]
+fn zsh_completion_lists_the_options_and_values_of_help() {
+    let file = completion("_motd-rs");
+    assert!(file.starts_with("#compdef motd-rs\n"));
+    let mut listed: Vec<(String, String)> = file
+        .lines()
+        .filter_map(|line| {
+            let line = line.trim_start();
+            let spec = &line[line.starts_with('\'').then(|| line.find("--"))??..];
+            let end = spec.find(['=', '[', '}'])?;
+            let values = match spec.rsplit_once(':') {
+                Some((_, action)) if action.starts_with("_files") => "FILE",
+                Some((_, action)) if action.starts_with('(') => {
+                    action[1..].split(')').next().unwrap()
+                }
+                Some(_) => "MS",
+                None => "",
+            };
+            Some((spec[..end].to_owned(), values.to_owned()))
+        })
+        .collect();
+    listed.sort_unstable();
+    assert_eq!(listed, help_options());
+}
+
+#[test]
+fn fish_completion_lists_the_options_and_values_of_help() {
+    let file = completion("motd-rs.fish");
+    let mut listed: Vec<(String, String)> = file
+        .lines()
+        .filter_map(|line| {
+            let (_, rest) = line.split_once(" -l ")?;
+            let (option, rest) = rest.split_once(' ')?;
+            let values = if rest.starts_with("-r -F ") {
+                "FILE"
+            } else if let Some(values) = rest.strip_prefix("-x -a '") {
+                values.split('\'').next()?
+            } else if rest.starts_with("-x ") {
+                "MS"
+            } else {
+                ""
+            };
+            Some((format!("--{option}"), values.to_owned()))
+        })
+        .collect();
+    listed.sort_unstable();
+    assert_eq!(listed, help_options());
 }

@@ -1,0 +1,19 @@
+#compdef motd-rs
+# Zsh completion for motd-rs, installed in a directory of $fpath:
+# /usr/share/zsh/vendor-completions (Debian, Ubuntu) or
+# /usr/share/zsh/site-functions (elsewhere).
+# tests/packaging.rs compares it with --help.
+
+_arguments \
+    '--config=[Read this config file instead of searching for one]:config file:_files' \
+    '--width=[Output width in columns, at least 20]:columns:(auto)' \
+    '--icons=[Icon set (nerd needs a Nerd Font)]:icon set:(ascii nerd)' \
+    '--color=[When to use colours]:when:(auto always never)' \
+    '--charset=[Output character set]:character set:(auto utf8 ascii)' \
+    '--format=[Output format]:format:(text json)' \
+    '--output=[Write the report to a file instead of stdout]:output file:_files' \
+    '--deadline=[Give up on slow sections after this time]:milliseconds (1-10000): ' \
+    '--check-config[Check the config file]' \
+    '--print-default-config[Print the default config file, with comments]' \
+    '(- *)'{-h,--help}'[Print the help]' \
+    '(- *)'{-V,--version}'[Print the version]'

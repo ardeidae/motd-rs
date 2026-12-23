@@ -95,6 +95,15 @@ Whichever way you choose, [`packaging/config.toml`](packaging/config.toml) can b
 The manual page is [`packaging/motd-rs.1`](packaging/motd-rs.1): copy it to
 `/usr/local/share/man/man1/` for `man motd-rs`.
 
+Tab completion of the options and their values is in
+[`packaging/completions/`](packaging/completions):
+
+| Shell | Copy | To |
+|---|---|---|
+| Bash (with the `bash-completion` package) | [`motd-rs.bash`](packaging/completions/motd-rs.bash) | `/usr/local/share/bash-completion/completions/motd-rs` |
+| Zsh | [`_motd-rs`](packaging/completions/_motd-rs) | `/usr/local/share/zsh/site-functions/_motd-rs` |
+| Fish | [`motd-rs.fish`](packaging/completions/motd-rs.fish) | `/etc/fish/completions/motd-rs.fish` |
+
 ## Usage
 
 <!-- begin: motd-rs --help -->
