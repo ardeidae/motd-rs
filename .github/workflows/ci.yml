@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release workflow runs all of this before it publishes anything.
+  workflow_call:
 
 permissions:
   contents: read
@@ -96,6 +98,37 @@ jobs:
         with:
           name: motd-rs-${{ matrix.target }}
           path: target/${{ matrix.target }}/release/motd-rs
+
+  # One job for every target: packaging compiles nothing.
+  packages:
+    needs: musl
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2 # also keeps the installed tools
+        with:
+          key: packages
+      - run: scripts/package.sh tools
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: motd-rs-*
+          path: binaries
+      - name: Package
+        run: |
+          for dir in binaries/motd-rs-*; do
+            target=${dir#binaries/motd-rs-}
+            mkdir -p "target/$target/release"
+            mv "$dir/motd-rs" "target/$target/release/motd-rs"
+            scripts/package.sh "$target" dist
+          done
+      - name: Install, run and remove them in containers (x86_64)
+        run: scripts/test-packages.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: dist
+          if-no-files-found: error
 
   coverage:
     runs-on: ubuntu-latest

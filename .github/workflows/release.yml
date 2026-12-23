@@ -1,0 +1,61 @@
+name: Release
+
+# Pushing a tag such as v1.0.0 runs the whole CI, then creates a DRAFT release
+# holding the packages. Nothing is public until the draft is published by hand
+# on GitHub.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+
+permissions:
+  contents: read
+
+jobs:
+  # First, since it takes seconds: a wrong tag stops here.
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Compare the tag with Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME, but Cargo.toml says $version"
+            exit 1
+          fi
+
+  ci:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    # GitHub refuses to start a called workflow when one of its jobs asks for
+    # more than the caller has, even a job that is skipped: "badges" asks for
+    # this and only runs on main. The other jobs stay read-only.
+    permissions:
+      contents: write
+
+  draft:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -- --draft --verify-tag --generate-notes --title "motd-rs ${GITHUB_REF_NAME#v}"
+          case $GITHUB_REF_NAME in
+            *-*) set -- "$@" --prerelease ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" "$@" dist/*

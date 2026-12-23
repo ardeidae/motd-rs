@@ -57,9 +57,9 @@ cargo install --git https://github.com/ardeidae/motd-rs     # current developmen
 ```
 
 Every CI run also builds static binaries (x86_64, aarch64, ARMv6 for every
-Raspberry Pi), downloadable from the run's artifacts. Release binaries and
-`.deb`/`.rpm` packages are planned; until then you can
-[build the packages](#packages) yourself.
+Raspberry Pi) and packages (`.deb` for amd64, arm64 and armhf, `.rpm` for x86_64
+and aarch64), downloadable from the run's artifacts. Until the first release, take
+them there or [build them yourself](#packages).
 
 ### Show it at login
 
@@ -234,15 +234,16 @@ they fail when either is out of date.
 
 ### Packages
 
-With [`cargo-deb`](https://crates.io/crates/cargo-deb) and
-[`cargo-generate-rpm`](https://crates.io/crates/cargo-generate-rpm) installed:
-
 ```sh
+scripts/package.sh tools                                 # once: cargo-deb and cargo-generate-rpm
 rustup target add x86_64-unknown-linux-musl
 cargo build --release --target x86_64-unknown-linux-musl
-cargo deb --no-build --target x86_64-unknown-linux-musl          # target/debian/*.deb
-cargo generate-rpm --target x86_64-unknown-linux-musl            # target/x86_64-unknown-linux-musl/generate-rpm/*.rpm
+scripts/package.sh x86_64-unknown-linux-musl             # .deb, .rpm and .tar.gz in target/dist/
+scripts/test-packages.sh                                 # install and remove them in containers (docker)
 ```
+
+Pushing a tag that matches the version in `Cargo.toml` (`v1.0.0`) runs the whole CI, then
+creates a draft release with the packages and their `SHA256SUMS`, to publish by hand.
 
 Install them with `apt install ./<file>.deb` or `dnf install ./<file>.rpm` (recent Fedora
 releases refuse an unsigned package with `rpm -i`). Upgrades keep your changes to

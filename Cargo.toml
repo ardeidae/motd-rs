@@ -17,9 +17,7 @@ serde = { version = "1", features = ["derive"] }
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 zbus = { version = "6", default-features = false, features = ["comms", "default-rt"] }
 
-# Packages, built from the static musl binaries:
-#   cargo deb --no-build --target <TARGET>
-#   cargo generate-rpm --target <TARGET>
+# Packages, built from the static musl binaries by scripts/package.sh.
 # Each package turns on at most one way to show the report at login, since two
 # would show it twice. The deb installs the update-motd.d script (live). The rpm
 # has only the systemd timer, which the admin enables. The profile.d script is
