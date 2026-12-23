@@ -58,12 +58,15 @@ cargo install --git https://github.com/ardeidae/motd-rs     # current developmen
 
 Every CI run also builds static binaries (x86_64, aarch64, ARMv6 for every
 Raspberry Pi), downloadable from the run's artifacts. Release binaries and
-`.deb`/`.rpm` packages are planned.
+`.deb`/`.rpm` packages are planned; until then you can
+[build the packages](#packages) yourself.
 
 ### Show it at login
 
-Until packages exist, copy the files from [`packaging/`](packaging) by hand. Pick **one**
-of these three ways: with two of them the report is shown twice at each login.
+The `.deb` turns on the first way below, and the `.rpm` installs the third one turned off:
+start it with `systemctl enable --now motd-rs.timer`. Without a package, copy the files from
+[`packaging/`](packaging) by hand. Pick **one** of these three ways: with two of them the
+report is shown twice at each login.
 
 | Way | Files | Runs | Suits |
 |---|---|---|---|
@@ -228,6 +231,22 @@ syscalls and of systemd), so the output is checked at many widths, in colour
 and in ASCII, without depending on the machine running them. The screenshot
 above and the command outputs in this README are produced by the same tests:
 they fail when either is out of date.
+
+### Packages
+
+With [`cargo-deb`](https://crates.io/crates/cargo-deb) and
+[`cargo-generate-rpm`](https://crates.io/crates/cargo-generate-rpm) installed:
+
+```sh
+rustup target add x86_64-unknown-linux-musl
+cargo build --release --target x86_64-unknown-linux-musl
+cargo deb --no-build --target x86_64-unknown-linux-musl          # target/debian/*.deb
+cargo generate-rpm --target x86_64-unknown-linux-musl            # target/x86_64-unknown-linux-musl/generate-rpm/*.rpm
+```
+
+Install them with `apt install ./<file>.deb` or `dnf install ./<file>.rpm` (recent Fedora
+releases refuse an unsigned package with `rpm -i`). Upgrades keep your changes to
+`/etc/motd-rs/config.toml`.
 
 ## License
 

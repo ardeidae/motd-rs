@@ -431,3 +431,112 @@ fn fish_completion_lists_the_options_and_values_of_help() {
     listed.sort_unstable();
     assert_eq!(listed, help_options());
 }
+
+/// A file of a package: source, absolute destination, mode, and whether an
+/// upgrade keeps local changes to it.
+type Asset = (String, String, String, bool);
+
+/// The assets of the deb and of the rpm, from `Cargo.toml`.
+fn package_assets() -> (Vec<Asset>, Vec<Asset>) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let manifest = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
+    let manifest: toml::Table = manifest.parse().unwrap();
+    let metadata = &manifest["package"]["metadata"];
+    let deb = metadata["deb"]["assets"].as_array().unwrap();
+    let deb = deb
+        .iter()
+        .map(|asset| {
+            let field = |index: usize| asset[index].as_str().unwrap().to_owned();
+            let dest = format!("/{}", field(1));
+            // cargo-deb makes a conffile of everything under /etc.
+            let config = dest.starts_with("/etc/");
+            (field(0), dest, field(2), config)
+        })
+        .collect();
+    let rpm = metadata["generate-rpm"]["assets"].as_array().unwrap();
+    let rpm = rpm
+        .iter()
+        .map(|asset| {
+            let field = |key: &str| asset[key].as_str().unwrap().to_owned();
+            let config = asset
+                .get("config")
+                .is_some_and(|value| value.as_str() == Some("noreplace"));
+            (field("source"), field("dest"), field("mode"), config)
+        })
+        .collect();
+    (deb, rpm)
+}
+
+#[test]
+fn packages_hold_the_same_files_except_the_login_script() {
+    let (deb, rpm) = package_assets();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for (source, dest, mode, config) in deb.iter().chain(&rpm) {
+        assert!(
+            source == "target/release/motd-rs" || root.join(source).is_file(),
+            "{source} does not exist"
+        );
+        let program = dest.starts_with("/usr/bin/") || dest.starts_with("/etc/update-motd.d/");
+        assert_eq!(mode, if program { "755" } else { "644" }, "{dest}");
+        assert_eq!(*config, dest.starts_with("/etc/"), "{dest}");
+    }
+
+    // The only expected differences: pam_motd runs /etc/update-motd.d on Debian
+    // only, zsh has another directory there, and cargo-deb adds the licence.
+    let shared = |assets: &[Asset]| {
+        let mut shared: Vec<Asset> = assets
+            .iter()
+            .filter(|(source, ..)| {
+                source != "LICENSE" && source != "packaging/update-motd.d/50-motd-rs"
+            })
+            .cloned()
+            .map(|(source, dest, mode, config)| {
+                let dest = dest.replace("/zsh/vendor-completions/", "/zsh/site-functions/");
+                (source, dest, mode, config)
+            })
+            .collect();
+        shared.sort();
+        shared
+    };
+    assert_eq!(shared(&deb), shared(&rpm));
+    let has = |assets: &[Asset], path: &str| assets.iter().any(|(_, dest, ..)| dest == path);
+    assert!(has(&deb, "/etc/update-motd.d/50-motd-rs"));
+    assert!(!has(&rpm, "/etc/update-motd.d/50-motd-rs"));
+    // Active in no package: with another way on, the report would show twice.
+    assert!(!has(&deb, "/etc/profile.d/motd-rs.sh"));
+    assert!(!has(&rpm, "/etc/profile.d/motd-rs.sh"));
+    // Where the service expects the binary.
+    assert!(has(&deb, "/usr/bin/motd-rs") && has(&rpm, "/usr/bin/motd-rs"));
+}
+
+#[test]
+fn package_scripts_leave_an_upgrade_alone() {
+    let scratch = Scratch::new("scripts");
+    // A systemctl that logs its calls instead of touching this machine.
+    let fake = scratch.dir.join("bin/systemctl");
+    std::fs::write(&fake, "#!/bin/sh\necho \"systemctl $*\" >&3\n").unwrap();
+    set_executable(&fake);
+    // `rm` too: removal deletes the cached report of the real /run.
+    let rm = scratch.dir.join("bin/rm");
+    std::fs::write(&rm, "#!/bin/sh\necho \"rm $*\" >&3\n").unwrap();
+    set_executable(&rm);
+    let run = |name: &str, arg: &str| {
+        let command = format!("exec 3>&1; . {}", script(name));
+        // As "sh -c <command> <name> <arg>": the script reads its $1.
+        scratch.sh(&["-c", &command, name, arg], "FAKE:/usr/bin:/bin")
+    };
+
+    assert_eq!(run("deb/prerm", "upgrade"), "");
+    assert_eq!(run("rpm/preun.sh", "1"), "");
+    let report = "rm -f /run/motd.d/50-motd-rs.motd\n";
+    assert!(run("deb/prerm", "remove").ends_with(report));
+    let removed = run("rpm/preun.sh", "0");
+    assert!(removed.ends_with(report), "{removed}");
+
+    // An upgrade does not go back to the presets (it would undo "enable").
+    assert!(!run("rpm/post.sh", "2").contains("preset"));
+    for (name, arg) in [("deb/postinst", "configure"), ("deb/postrm", "remove")] {
+        let out = run(name, arg);
+        assert!(!out.contains("enable"), "{name}: {out}");
+    }
+}

@@ -3,7 +3,7 @@ name = "motd-rs"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
-description = "A fast, compact, read-only system status dashboard for the Linux message of the day"
+description = "Fast, compact, read-only system status for the Linux message of the day"
 license = "MIT"
 repository = "https://github.com/ardeidae/motd-rs"
 readme = "README.md"
@@ -16,6 +16,60 @@ libc = "0.2"
 serde = { version = "1", features = ["derive"] }
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 zbus = { version = "6", default-features = false, features = ["comms", "default-rt"] }
+
+# Packages, built from the static musl binaries:
+#   cargo deb --no-build --target <TARGET>
+#   cargo generate-rpm --target <TARGET>
+# Each package turns on at most one way to show the report at login, since two
+# would show it twice. The deb installs the update-motd.d script (live). The rpm
+# has only the systemd timer, which the admin enables. The profile.d script is
+# an example in both.
+[package.metadata.deb]
+maintainer = "Matthieu Petiot <1927154+ardeidae@users.noreply.github.com>"
+copyright = "2026, Matthieu Petiot"
+license-file = ["LICENSE", "0"]
+extended-description = """\
+motd-rs prints a compact status report at login: host, network, load, disks,
+memory, watched services and ports, and alerts such as a required reboot, a
+degraded RAID array or failed systemd units.
+
+It is read-only, starts no other program, and never holds up a login: a slow
+section is given up after a short deadline."""
+section = "admin"
+priority = "optional"
+depends = "" # static binary
+maintainer-scripts = "packaging/deb"
+# Files under /etc are conffiles: an upgrade keeps local changes.
+assets = [
+    ["target/release/motd-rs", "usr/bin/motd-rs", "755"],
+    ["packaging/config.toml", "etc/motd-rs/config.toml", "644"],
+    ["packaging/update-motd.d/50-motd-rs", "etc/update-motd.d/50-motd-rs", "755"],
+    ["packaging/systemd/motd-rs.service", "usr/lib/systemd/system/motd-rs.service", "644"],
+    ["packaging/systemd/motd-rs.timer", "usr/lib/systemd/system/motd-rs.timer", "644"],
+    ["packaging/profile.d/motd-rs.sh", "usr/share/doc/motd-rs/examples/motd-rs.sh", "644"],
+    ["packaging/motd-rs.1", "usr/share/man/man1/motd-rs.1", "644"],
+    ["packaging/completions/motd-rs.bash", "usr/share/bash-completion/completions/motd-rs", "644"],
+    ["packaging/completions/_motd-rs", "usr/share/zsh/vendor-completions/_motd-rs", "644"],
+    ["packaging/completions/motd-rs.fish", "usr/share/fish/vendor_completions.d/motd-rs.fish", "644"],
+]
+
+[package.metadata.generate-rpm]
+auto-req = "no" # static binary
+post_install_script = "packaging/rpm/post.sh"
+pre_uninstall_script = "packaging/rpm/preun.sh"
+post_uninstall_script = "packaging/rpm/postun.sh"
+assets = [
+    { source = "target/release/motd-rs", dest = "/usr/bin/motd-rs", mode = "755" },
+    { source = "packaging/config.toml", dest = "/etc/motd-rs/config.toml", mode = "644", config = "noreplace" },
+    { source = "packaging/systemd/motd-rs.service", dest = "/usr/lib/systemd/system/motd-rs.service", mode = "644" },
+    { source = "packaging/systemd/motd-rs.timer", dest = "/usr/lib/systemd/system/motd-rs.timer", mode = "644" },
+    { source = "packaging/profile.d/motd-rs.sh", dest = "/usr/share/doc/motd-rs/examples/motd-rs.sh", mode = "644", doc = true },
+    { source = "LICENSE", dest = "/usr/share/licenses/motd-rs/LICENSE", mode = "644" },
+    { source = "packaging/motd-rs.1", dest = "/usr/share/man/man1/motd-rs.1", mode = "644", doc = true },
+    { source = "packaging/completions/motd-rs.bash", dest = "/usr/share/bash-completion/completions/motd-rs", mode = "644" },
+    { source = "packaging/completions/_motd-rs", dest = "/usr/share/zsh/site-functions/_motd-rs", mode = "644" },
+    { source = "packaging/completions/motd-rs.fish", dest = "/usr/share/fish/vendor_completions.d/motd-rs.fish", mode = "644" },
+]
 
 [lints.rust]
 unsafe_code = "deny" # allowed only in src/sys.rs

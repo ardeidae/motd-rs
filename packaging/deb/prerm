@@ -1,0 +1,10 @@
+#!/bin/sh
+# On removal only: an upgrade must leave an enabled timer alone.
+set -e
+if [ "$1" = remove ]; then
+    if [ -d /run/systemd/system ]; then
+        systemctl disable --now motd-rs.timer >/dev/null 2>&1 || true
+    fi
+    # Otherwise pam_motd would go on showing the last report until a reboot.
+    rm -f /run/motd.d/50-motd-rs.motd
+fi

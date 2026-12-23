@@ -1,0 +1,7 @@
+#!/bin/sh
+# The timer is installed but not enabled: update-motd.d/50-motd-rs already
+# shows a live report at each login, and both together would show it twice.
+set -e
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+fi
