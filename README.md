@@ -238,6 +238,7 @@ they fail when either is out of date.
 scripts/package.sh tools                                 # once: cargo-deb and cargo-generate-rpm
 rustup target add x86_64-unknown-linux-musl
 cargo build --release --target x86_64-unknown-linux-musl
+scripts/smoke-test.sh x86_64-unknown-linux-musl          # run it in every supported distribution (docker, jq)
 scripts/package.sh x86_64-unknown-linux-musl             # .deb, .rpm and .tar.gz in target/dist/
 scripts/test-packages.sh                                 # install and remove them in containers (docker)
 ```

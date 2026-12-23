@@ -99,6 +99,34 @@ jobs:
           name: motd-rs-${{ matrix.target }}
           path: target/${{ matrix.target }}/release/motd-rs
 
+  # The files of each distribution, with the runner's kernel. ARM is emulated.
+  smoke:
+    name: smoke (${{ matrix.target }})
+    needs: musl
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - x86_64-unknown-linux-musl
+          - aarch64-unknown-linux-musl
+          - arm-unknown-linux-musleabihf
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: motd-rs-${{ matrix.target }}
+          path: binary
+      - name: Install qemu
+        if: matrix.target != 'x86_64-unknown-linux-musl'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-user-static
+      - name: Run it in containers
+        run: |
+          chmod +x binary/motd-rs # artifacts lose the mode
+          scripts/smoke-test.sh ${{ matrix.target }} binary/motd-rs
+
   # One job for every target: packaging compiles nothing.
   packages:
     needs: musl
