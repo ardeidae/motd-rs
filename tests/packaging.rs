@@ -158,10 +158,11 @@ fn systemd_service_command_writes_a_coloured_report() {
     let exec = unit_value(&unit, "ExecStart");
     let mut words = exec.split_whitespace();
     assert_eq!(words.next(), Some("/usr/bin/motd-rs"));
-    let target = scratch.dir.join("50-motd-rs");
+    // login(1) on RHEL 9 and later only shows the files named *.motd.
+    let target = scratch.dir.join("50-motd-rs.motd");
     let args: Vec<String> = words
         .map(|word| match word {
-            "/run/motd.d/50-motd-rs" => target.to_string_lossy().into_owned(),
+            "/run/motd.d/50-motd-rs.motd" => target.to_string_lossy().into_owned(),
             other => other.to_owned(),
         })
         .collect();

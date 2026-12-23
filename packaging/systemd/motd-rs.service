@@ -1,7 +1,12 @@
 # /usr/lib/systemd/system/motd-rs.service: write the report to
-# /run/motd.d/50-motd-rs, which pam_motd prints at login on systems that read
-# that directory (Fedora, RHEL, Arch; Debian and Ubuntu too, but there the
-# update-motd.d script shows a live report instead). Started by motd-rs.timer.
+# /run/motd.d/50-motd-rs.motd, which pam_motd prints at login on systems that
+# read that directory (Fedora, RHEL, Arch; Debian and recent Ubuntu too, but
+# there the update-motd.d script shows a live report instead). Started by
+# motd-rs.timer.
+#
+# pam_motd takes any file name. The .motd suffix is for console logins on
+# RHEL 9 and later: login(1) reads the directory itself there, without
+# pam_motd, and skips every other name.
 #
 # The file is read later, in other terminals: the report asks for colours and
 # UTF-8 through the environment, like the update-motd.d script, so that
@@ -21,7 +26,7 @@ Documentation=https://github.com/ardeidae/motd-rs
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/motd-rs --deadline 1000 --output /run/motd.d/50-motd-rs
+ExecStart=/usr/bin/motd-rs --deadline 1000 --output /run/motd.d/50-motd-rs.motd
 Environment=CLICOLOR_FORCE=1 LC_ALL=C.UTF-8
 # Created when missing; never removed, since other programs write there too.
 RuntimeDirectory=motd.d

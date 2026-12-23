@@ -1,5 +1,5 @@
-# /usr/lib/systemd/system/motd-rs.timer: refresh /run/motd.d/50-motd-rs
-# soon after boot, then every 5 minutes. Enable it with
+# /usr/lib/systemd/system/motd-rs.timer: refresh
+# /run/motd.d/50-motd-rs.motd soon after boot, then every 5 minutes. Enable it with
 #   systemctl enable --now motd-rs.timer
 # The file stays until the next boot after the timer is disabled (/run is
 # a tmpfs): remove it by hand to stop showing it at once.

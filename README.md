@@ -69,22 +69,24 @@ of these three ways: with two of them the report is shown twice at each login.
 |---|---|---|---|
 | Live, by `pam_motd` | [`update-motd.d/50-motd-rs`](packaging/update-motd.d/50-motd-rs) | at each login, as root | Debian, Ubuntu, Raspberry Pi OS |
 | Live, by the shell | [`profile.d/motd-rs.sh`](packaging/profile.d/motd-rs.sh) | at each interactive login shell, as the user | any distribution |
-| Cached file | [`systemd/motd-rs.service`](packaging/systemd/motd-rs.service) + [`systemd/motd-rs.timer`](packaging/systemd/motd-rs.timer) | every 5 minutes, as root | systems whose `pam_motd` reads `/run/motd.d`: Fedora, RHEL 9 and its rebuilds, Arch |
+| Cached file | [`systemd/motd-rs.service`](packaging/systemd/motd-rs.service) + [`systemd/motd-rs.timer`](packaging/systemd/motd-rs.timer) | every 5 minutes, as root | systems whose `pam_motd` reads `/run/motd.d`: Fedora, RHEL 8 and later and its rebuilds, Arch |
 
 - **Live, by `pam_motd`**: copy the script to `/etc/update-motd.d/50-motd-rs` and make it
-  executable. `pam_motd` runs it at each login, with colours and UTF-8. To hide the stock
+  executable. `pam_motd` runs it at each login, with colours and UTF-8 (also, without showing
+  anything, for each `scp`, `sftp` and `ssh host command`: about 10 ms). To hide the stock
   messages, `chmod -x` the other scripts there rather than deleting them.
 - **Live, by the shell**: copy the script to `/etc/profile.d/motd-rs.sh`. It runs in your
   terminal when an interactive login shell starts, once per session (not again in tmux panes
   or `bash -l`), and stays quiet when `~/.hushlogin` exists. It runs as you, so a
   `~/.config/motd-rs/config.toml` of your own applies.
 - **Cached file**: the timer starts the service, which writes the report to
-  `/run/motd.d/50-motd-rs` soon after boot, then every 5 minutes; `pam_motd` prints that file
+  `/run/motd.d/50-motd-rs.motd` soon after boot, then every 5 minutes; `pam_motd` prints that file
   at login. Copy both files to `/etc/systemd/system/` (the service runs `/usr/bin/motd-rs`:
   edit `ExecStart` if the binary is elsewhere), then enable the timer only:
   `systemctl enable --now motd-rs.timer`. Logins cost nothing, but the report can be up to
   5 minutes old: its time is when it was written. To stop it,
   `systemctl disable --now motd-rs.timer`, then remove the file (or wait for the next boot).
+  It shows at ssh logins; at console logins, on Arch and RHEL 9 and later, but not on RHEL 8.
 
 Whichever way you choose, [`packaging/config.toml`](packaging/config.toml) can be copied to
 `/etc/motd-rs/config.toml` to change the defaults: it lists every one, commented (the same as
