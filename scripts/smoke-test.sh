@@ -4,7 +4,8 @@
 #
 #   scripts/smoke-test.sh <target> [binary]
 #                     (default: target/<target>/release/motd-rs; needs docker and jq,
-#                      and qemu-user-static for the ARM targets)
+#                      and a static qemu for the ARM targets: package qemu-user-static,
+#                      or qemu-user from Debian 13 and Ubuntu 26.04 on)
 #
 # Only the files come from the distribution: the kernel is the one of this
 # machine, and there is no systemd.
@@ -35,14 +36,14 @@ fedora:latest Fedora Linux
 alpine:latest Alpine Linux'
         ;;
     aarch64-unknown-linux-musl)
-        platform=linux/arm64 arch=aarch64 qemu=qemu-aarch64-static
+        platform=linux/arm64 arch=aarch64 qemu=qemu-aarch64
         images='arm64v8/debian:12 Debian GNU/Linux 12
 arm64v8/debian:13 Debian GNU/Linux 13
 arm64v8/ubuntu:24.04 Ubuntu 24.04
 arm64v8/almalinux:10 AlmaLinux 10'
         ;;
     arm-unknown-linux-musleabihf)
-        platform=linux/arm/v7 arch=arm qemu=qemu-arm-static
+        platform=linux/arm/v7 arch=arm qemu=qemu-arm
         images='arm32v7/debian:12 Debian GNU/Linux 12
 arm32v7/debian:13 Debian GNU/Linux 13'
         ;;
@@ -53,7 +54,11 @@ esac
 bin=$(realpath "$bin")
 command -v jq >/dev/null || die "jq is missing"
 if [ -n "$qemu" ]; then
-    qemu=$(command -v "$qemu") || die "$qemu is missing: install qemu-user-static"
+    # It must be static to start in the containers. Older releases have a
+    # dynamic qemu-<arch> next to qemu-<arch>-static; newer ones have only the
+    # first name, and it is static.
+    qemu=$(command -v "$qemu-static" || command -v "$qemu") ||
+        die "$qemu is missing: install qemu-user-static or qemu-user"
     qemu=$(realpath "$qemu")
 fi
 
