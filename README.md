@@ -209,6 +209,19 @@ watch = []             # "22/tcp", "22/tcp6", "53/udp", "53/udp6". Any local add
 
 </details>
 
+### What a watched service or port proves
+
+On a machine shared with users you do not trust, two of these checks can be
+fooled into showing green while the real service is down:
+
+- `process:<name>` only compares names, and any user can run a program called
+  `nginx`. Watch the systemd unit (`nginx`) instead when there is one: its
+  state comes from systemd.
+- A port only has to be open, whoever opened it, even on `127.0.0.1` alone.
+  Any user can open a port from 1024 up (the limit is the sysctl
+  `net.ipv4.ip_unprivileged_port_start`); those below need privileges. For a
+  service on a high port such as `8080/tcp`, watch its unit too.
+
 ## Requirements
 
 - Linux, kernel 4.18 or later (RHEL 8). Newer kernel interfaces are optional:

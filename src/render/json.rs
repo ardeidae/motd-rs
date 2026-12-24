@@ -13,6 +13,7 @@
 use std::fmt::Write as _;
 use std::net::IpAddr;
 
+use super::sanitize::is_unsafe;
 use crate::model::{
     CLOCK_UNSYNC_US, Host, Item, Meta, RebootCause, Report, Section, Value, pressure_percent,
     temperature_celsius, usage_percent,
@@ -253,23 +254,14 @@ fn string(out: &mut String, text: &str) {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            c if needs_escape(c) => {
+            // All in the Basic Multilingual Plane: one `\uXXXX` always fits.
+            c if is_unsafe(c) => {
                 let _ = write!(out, "\\u{:04x}", u32::from(c));
             }
             c => out.push(c),
         }
     }
     out.push('"');
-}
-
-/// Every one of these is in the Basic Multilingual Plane, so a single
-/// `\uXXXX` escape always fits.
-fn needs_escape(c: char) -> bool {
-    c.is_control()
-        || matches!(
-            c,
-            '\u{200E}' | '\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2066}'..='\u{2069}'
-        )
 }
 
 #[cfg(test)]
@@ -623,7 +615,7 @@ mod tests {
             "\"a\\\"b\\\\c\\nd\\re\\tf\\u001b[31m\\u007f\\u0085\\u0000/media/Donn\u{e9}es \\u202egpj.exe\\u2028\u{1f600}\""
         );
         assert!(
-            !out.chars().any(needs_escape),
+            !out.chars().any(is_unsafe),
             "nothing unsafe left for a terminal"
         );
         assert_eq!(parse(&out), Ok(Json::String(nasty.to_owned())));

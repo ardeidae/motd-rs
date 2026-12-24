@@ -223,6 +223,7 @@ where
 .I .service
 is implied) or processes by name
 .RB ( \(dqprocess:nginx\(dq ).
+Any user can run a program with that name: prefer the systemd unit when there is one.
 .SS [ports]
 .TP
 \fBwatch\fR = []
@@ -234,6 +235,7 @@ or
 .BR \(dq53/udp6\(dq .
 .B \(dq22/tcp\(dq
 is also met by an IPv6 socket that accepts IPv4 connections.
+Whoever opened the port counts, and any user can open one from 1024 up: watch the systemd unit too.
 .SH EXIT STATUS
 .TP
 .B 0

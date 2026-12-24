@@ -54,8 +54,27 @@ fn names_utf8(locale: &[u8]) -> bool {
         .any(|name| lower.windows(name.len()).any(|w| w == *name))
 }
 
-/// Replaces control characters (C0, DEL, C1, including ESC) with `?`, so that
-/// system data can never inject terminal escape sequences. With an ASCII
+/// Characters that act on the terminal or on the text around them instead of
+/// being displayed: control characters (C0, DEL, C1, including ESC), the line
+/// and paragraph separators, and the bidirectional controls. The last ones are
+/// invisible and make some terminals show the rest of the line in another
+/// order, so a crafted mount path could make a value look like another.
+pub(super) fn is_unsafe(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            '\u{061C}'
+                | '\u{200E}'
+                | '\u{200F}'
+                | '\u{2028}'..='\u{202E}'
+                | '\u{2066}'..='\u{2069}'
+        )
+}
+
+/// Replaces unsafe characters (see [`is_unsafe`]) with `?`, so that system
+/// data can neither inject terminal escape sequences nor reorder a line. A
+/// real right-to-left name keeps its letters and only loses its invisible
+/// direction marks. With an ASCII
 /// output, also transliterates the other non-ASCII characters
 /// (`/media/Données` → `/media/Donnees`), and those with no equivalent
 /// (Cyrillic, Greek, CJK, emoji) become `?`. One `?` per character, so a
@@ -64,7 +83,7 @@ fn names_utf8(locale: &[u8]) -> bool {
 pub fn sanitize(text: &str, charset: OutputCharset) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
-        if c.is_control() {
+        if is_unsafe(c) {
             out.push('?');
         } else if c.is_ascii() || charset == OutputCharset::Utf8 {
             out.push(c);
@@ -219,6 +238,29 @@ mod tests {
             assert_eq!(sanitize("a\tb\nc\u{7f}\u{9b}", charset), "a?b?c??");
             assert_eq!(sanitize("", charset), "");
         }
+    }
+
+    #[test]
+    fn characters_that_reorder_or_break_a_line_always_become_question_marks() {
+        let codes = [0x061c, 0x200e, 0x200f]
+            .into_iter()
+            .chain(0x2028..=0x202e)
+            .chain(0x2066..=0x2069);
+        for code in codes {
+            let c = char::from_u32(code).unwrap();
+            for charset in [OutputCharset::Utf8, OutputCharset::Ascii] {
+                assert_eq!(
+                    sanitize(&format!("/mnt/a{c}b"), charset),
+                    "/mnt/a?b",
+                    "U+{code:04X}"
+                );
+            }
+        }
+        // Right-to-left letters themselves are kept.
+        assert_eq!(
+            sanitize("/mnt/\u{5d0}\u{5d1}", OutputCharset::Utf8),
+            "/mnt/\u{5d0}\u{5d1}"
+        );
     }
 
     #[test]

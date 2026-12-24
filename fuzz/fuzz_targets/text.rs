@@ -9,9 +9,10 @@ use motd_rs::parse::kernel_release;
 use motd_rs::render::{OutputCharset, sanitize};
 
 fuzz_target!(|input: &str| {
-    // No control character reaches the terminal, and ASCII output is 7-bit.
+    // No control character or right-to-left override reaches the terminal, and
+    // ASCII output is 7-bit.
     let utf8 = sanitize(input, OutputCharset::Utf8);
-    assert!(!utf8.contains(char::is_control));
+    assert!(!utf8.contains(|c: char| c.is_control() || c == '\u{202e}'));
     assert_eq!(utf8.chars().count(), input.chars().count());
     let ascii = sanitize(input, OutputCharset::Ascii);
     assert!(ascii.is_ascii() && !ascii.contains(char::is_control));
