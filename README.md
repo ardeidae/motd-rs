@@ -239,6 +239,7 @@ scripts/package.sh tools                                 # once: cargo-deb and c
 rustup target add x86_64-unknown-linux-musl
 cargo build --release --target x86_64-unknown-linux-musl
 scripts/smoke-test.sh x86_64-unknown-linux-musl          # run it in every supported distribution (docker, jq)
+scripts/bench.sh                                         # time it, fails above 20 ms (hyperfine, jq)
 scripts/package.sh x86_64-unknown-linux-musl             # .deb, .rpm and .tar.gz in target/dist/
 scripts/test-packages.sh                                 # install and remove them in containers (docker)
 ```

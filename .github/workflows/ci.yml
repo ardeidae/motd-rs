@@ -16,6 +16,9 @@ env:
   MSRV: "1.89"
   # Release binary size budget: 2 MiB.
   MAX_BINARY_BYTES: "2097152"
+  # Highest accepted median run time. The goal is 10 ms: this leaves room for
+  # the noise of shared runners.
+  MAX_MEDIAN_MS: "20"
 
 jobs:
   fmt:
@@ -130,6 +133,26 @@ jobs:
         run: |
           chmod +x binary/motd-rs # artifacts lose the mode
           scripts/smoke-test.sh ${{ matrix.target }} binary/motd-rs
+
+  bench:
+    needs: musl
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: motd-rs-x86_64-unknown-linux-musl
+          path: binary
+      - name: Install hyperfine
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends hyperfine jq
+      - name: Measure the run time
+        shell: bash # with pipefail: tee must not hide a failure
+        run: |
+          chmod +x binary/motd-rs # artifacts lose the mode
+          echo "### Run time" >> "$GITHUB_STEP_SUMMARY"
+          scripts/bench.sh binary/motd-rs "$MAX_MEDIAN_MS" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # One job for every target: packaging compiles nothing.
   packages:
