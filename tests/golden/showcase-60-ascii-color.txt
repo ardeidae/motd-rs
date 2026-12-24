@@ -1,0 +1,22 @@
+showcase  Debian GNU/Linux 13 (trixie)
+6.12.57+deb13-amd64 x86_64  up 41d 7h12m
+                                        Thu 24 Dec 14:01 CET
+net eno1 192.0.2.10 2001:db8::10  users 2 (3 sessions)
+procs 64  load [33m19.42 14.10 9.27[0m /8  temp [33m74C[0m
+psi cpu [33m13%[0m mem [32m2%[0m io [31m39%[0m
+[33m!! [0mreboot required   [31m!! [0mmd1 raid1 [31mdegraded 1/2[0m
+[31m!! [0m[31m3 failed units[0m: backup, certbot, logrotate
+[33m!! [0mclock [33mnot synchronised[0m for about 3h
+[31m!! [0m/srv/mail inodes [31m97%[0m
+[31mDISKS[0m
+/               [[32m####[0m[2m------[0m]  [32m44%[0m 220G
+/home           [[33m########[0m[2m--[0m]  [33m83%[0m 900G
+/srv/backup     [[31m##########[0m]  [31m96%[0m 1.8T
+/srv/mail       [[32m####[0m[2m------[0m]  [32m35%[0m 400G
+/srv/media      [[32m######[0m[2m----[0m]  [32m55%[0m 3.5T
+/srv/www        [[32m##[0m[2m--------[0m]  [32m22%[0m 100G
+/var/lib/docker [[32m#######[0m[2m---[0m]  [32m68%[0m 300G
+[31mMEMORY[0m
+ram  [[33m########[0m[2m--[0m]  [33m85%[0m   27G/32G
+swap [[31m#########[0m[2m-[0m]  [31m94%[0m 7.5G/8.0G
+cache 4.1G  buffers 410M

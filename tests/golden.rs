@@ -313,29 +313,30 @@ fn nerd_mode_keeps_the_ascii_grid() {
     }
 }
 
-/// The README screenshots: a captured machine rendered in colour, turned
-/// into SVG terminals, with Nerd Font icons and in plain ASCII. They are
+/// The README screenshots: machines rendered in colour, turned into SVG
+/// terminals. A captured one, with Nerd Font icons and in plain ASCII, and
+/// `showcase`, made by hand to have every alert and state at once. They are
 /// golden files like the others, so a change to the output also shows up
 /// (and is reviewed) in the pictures, and they can never fall behind:
 /// `UPDATE_GOLDEN=1` rewrites them with the rest.
 #[test]
 fn readme_screenshots() {
-    const MACHINE: &str = "rpi4-ubuntu";
-    let case = Case {
-        machine: MACHINE.to_owned(),
-        // Watched services and ports: the default config shows neither.
-        config: manifest_dir()
-            .join("tests/fixtures")
-            .join(MACHINE)
-            .join("golden.toml"),
-        suffix: "-watch",
-    };
     let glyphs = glyph_outlines();
     let update = std::env::var_os("UPDATE_GOLDEN").is_some_and(|value| !value.is_empty());
-    for (icons, name) in [
-        (Icons::Nerd, "screenshot.svg"),
-        (Icons::Ascii, "screenshot-ascii.svg"),
+    for (machine, icons, name) in [
+        ("rpi4-ubuntu", Icons::Nerd, "screenshot.svg"),
+        ("rpi4-ubuntu", Icons::Ascii, "screenshot-ascii.svg"),
+        ("showcase", Icons::Nerd, "screenshot-showcase.svg"),
     ] {
+        let case = Case {
+            machine: machine.to_owned(),
+            // Watched services and ports: the default config shows neither.
+            config: manifest_dir()
+                .join("tests/fixtures")
+                .join(machine)
+                .join("golden.toml"),
+            suffix: "-watch",
+        };
         let svg = terminal_svg(&render(&case, SCREENSHOT_WIDTH, icons, true), &glyphs);
         let path = manifest_dir().join(".github").join(name);
         if update {

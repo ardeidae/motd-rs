@@ -1,0 +1,11 @@
+showcase  Debian GNU/Linux 13 (trixie)  6.12.57+deb13-amd64 x86_64  up 41d 7h12m                                        Thu 24 Dec 14:01 CET
+ eno1 192.0.2.10 2001:db8::10   2 (3 sessions)   64   [33m19.42 14.10 9.27[0m /8   [33m74C[0m   cpu [33m13%[0m mem [32m2%[0m io [31m39%[0m
+[33m [0mreboot required   [31m [0mmd1 raid1 [31mdegraded 1/2[0m   [31m [0m[31m2 failed units[0m: certbot, logrotate   [33m [0mclock [33mnot synchronised[0m for about 3h
+[31m [0m/srv/mail inodes [31m97%[0m
+[31m [0m[31mDISKS[0m                                 [31m [0m[31mMEMORY[0m                          [31m [0m[31mSERVICES[0m                [31m [0m[31mPORTS[0m
+/               [[32m####[0m[2m------[0m]  [32m44%[0m 220G  ram  [[33m########[0m[2m--[0m]  [33m85%[0m   27G/32G  nginx            [32mrunning[0m  22/tcp   [32mlistening[0m
+/home           [[33m########[0m[2m--[0m]  [33m83%[0m 900G  swap [[31m#########[0m[2m-[0m]  [31m94%[0m 7.5G/8.0G  postgresql        [32mexited[0m  80/tcp   [32mlistening[0m
+/srv/backup     [[31m##########[0m]  [31m96%[0m 1.8T  cache 4.1G  buffers 410M          backup            [31mfailed[0m  443/tcp  [32mlistening[0m
+/srv/mail       [[32m####[0m[2m------[0m]  [32m35%[0m 400G                                    redis-server    [31minactive[0m  5432/tcp    [31mclosed[0m
+/srv/media      [[32m######[0m[2m----[0m]  [32m55%[0m 3.5T                                    php-fpm        [33mnot-found[0m  53/udp           [90m?[0m
++2 more                                                                   billing-worker   [32mrunning[0m

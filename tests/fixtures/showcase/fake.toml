@@ -1,0 +1,118 @@
+# Made by hand, not captured from a machine: every section, alert kind and state
+# the report can show, for the full example of the README. Only the alert
+# about a rejected config file is missing, since it needs a broken config.
+
+[sys]
+machine = "x86_64"
+now = 1798117260
+local_time = "Thu 24 Dec 14:01 CET"
+clock_max_error_us = 5400000
+
+[[sys.interfaces]]
+name = "lo"
+addr = "127.0.0.1"
+prefix_len = 8
+up = true
+loopback = true
+
+[[sys.interfaces]]
+name = "eno1"
+addr = "192.0.2.10"
+prefix_len = 24
+up = true
+loopback = false
+
+[sys.statvfs."/"]
+total_bytes = 236223201280
+free_bytes = 133143986176
+avail_bytes = 133143986176
+total_inodes = 1000000
+free_inodes = 600000
+
+[sys.statvfs."/home"]
+total_bytes = 966367641600
+free_bytes = 164282499072
+avail_bytes = 164282499072
+total_inodes = 1000000
+free_inodes = 800000
+
+[sys.statvfs."/srv/backup"]
+total_bytes = 1932735283200
+free_bytes = 77309411328
+avail_bytes = 77309411328
+total_inodes = 1000000
+free_inodes = 970000
+
+[sys.statvfs."/srv/mail"]
+total_bytes = 429496729600
+free_bytes = 279172874240
+avail_bytes = 279172874240
+total_inodes = 1000000
+free_inodes = 30000
+
+[sys.statvfs."/var/lib/docker"]
+total_bytes = 322122547200
+free_bytes = 103079215104
+avail_bytes = 103079215104
+total_inodes = 1000000
+free_inodes = 650000
+
+[sys.statvfs."/srv/media"]
+total_bytes = 3865470566400
+free_bytes = 1739461754880
+avail_bytes = 1739461754880
+total_inodes = 1000000
+free_inodes = 990000
+
+[sys.statvfs."/srv/www"]
+total_bytes = 107374182400
+free_bytes = 83751862272
+avail_bytes = 83751862272
+total_inodes = 1000000
+free_inodes = 920000
+
+
+[[systemd.units]]
+name = "nginx.service"
+description = "Web server"
+load_state = "loaded"
+active_state = "active"
+sub_state = "running"
+
+[[systemd.units]]
+name = "postgresql.service"
+description = "Database"
+load_state = "loaded"
+active_state = "active"
+sub_state = "exited"
+
+[[systemd.units]]
+name = "backup.service"
+description = "Nightly backup"
+load_state = "loaded"
+active_state = "failed"
+sub_state = "failed"
+
+[[systemd.units]]
+name = "redis-server.service"
+description = "Cache"
+load_state = "loaded"
+active_state = "inactive"
+sub_state = "dead"
+
+[[systemd.units]]
+name = "logrotate.service"
+description = "Rotate log files"
+load_state = "loaded"
+active_state = "failed"
+sub_state = "failed"
+
+[[systemd.units]]
+name = "certbot.service"
+description = "Renew certificates"
+load_state = "loaded"
+active_state = "failed"
+sub_state = "failed"
+
+[logind]
+sessions = ["user1 user active remote", "user1 user active remote", "user2 user active local"]

@@ -1,0 +1,11 @@
+showcase  Debian GNU/Linux 13 (trixie)  6.12.57+deb13-amd64 x86_64  up 41d 7h12m                                        Thu 24 Dec 14:01 CET
+net eno1 192.0.2.10 2001:db8::10  users 2 (3 sessions)  procs 64  load 19.42 14.10 9.27 /8  temp 74C  psi cpu 13% mem 2% io 39%
+!! reboot required   !! md1 raid1 degraded 1/2   !! 2 failed units: certbot, logrotate   !! clock not synchronised for about 3h
+!! /srv/mail inodes 97%
+DISKS                                   MEMORY                            SERVICES                  PORTS
+/               [####------]  44% 220G  ram  [########--]  85%   27G/32G  nginx            running  22/tcp   listening
+/home           [########--]  83% 900G  swap [#########-]  94% 7.5G/8.0G  postgresql        exited  80/tcp   listening
+/srv/backup     [##########]  96% 1.8T  cache 4.1G  buffers 410M          backup            failed  443/tcp  listening
+/srv/mail       [####------]  35% 400G                                    redis-server    inactive  5432/tcp    closed
+/srv/media      [######----]  55% 3.5T                                    php-fpm        not-found  53/udp           ?
++2 more                                                                   billing-worker   running

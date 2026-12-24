@@ -15,6 +15,16 @@ the day.
 
 <sub>The same machine with the default ASCII icons, for terminals without a Nerd Font.</sub>
 
+<details>
+<summary><b>Full example</b>: a machine with every kind of problem</summary>
+
+![motd-rs output on a machine in trouble: high load and pressure in yellow and red, five alerts, nearly full disks, a full swap, failed and missing services, closed ports](.github/screenshot-showcase.svg)
+
+<sub>An invented machine, to show the alerts and states side by side: [what each line means](#what-it-shows).
+The only alert missing is the one about a rejected config file.</sub>
+
+</details>
+
 > **Status: early development.** The output format and the configuration
 > keys can still change until 1.0.0. See the [changelog](CHANGELOG.md) and
 > [what a version number promises](#versions).

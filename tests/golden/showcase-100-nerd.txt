@@ -1,0 +1,14 @@
+showcase  Debian GNU/Linux 13 (trixie)  6.12.57+deb13-amd64 x86_64  up 41d 7h12m
+                                                                                Thu 24 Dec 14:01 CET
+ eno1 192.0.2.10 2001:db8::10   2 (3 sessions)   64   19.42 14.10 9.27 /8   74C
+ cpu 13% mem 2% io 39%
+ reboot required    md1 raid1 degraded 1/2    3 failed units: backup, certbot, logrotate
+ clock not synchronised for about 3h    /srv/mail inodes 97%
+ DISKS                                  MEMORY
+/               [####------]  44% 220G  ram  [########--]  85%   27G/32G
+/home           [########--]  83% 900G  swap [#########-]  94% 7.5G/8.0G
+/srv/backup     [##########]  96% 1.8T  cache 4.1G  buffers 410M
+/srv/mail       [####------]  35% 400G
+/srv/media      [######----]  55% 3.5T
+/srv/www        [##--------]  22% 100G
+/var/lib/docker [#######---]  68% 300G

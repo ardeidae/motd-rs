@@ -1,0 +1,11 @@
+# Config of the full example of the README. The disks stop at 6 rows, to show
+# the "+N more" row. The machine has no /proc/net/udp, so its UDP port is unknown.
+
+[disks]
+max_rows = 6
+
+[services]
+watch = ["nginx", "postgresql", "backup", "redis-server", "php-fpm", "process:billing-worker"]
+
+[ports]
+watch = ["22/tcp", "80/tcp", "443/tcp", "5432/tcp", "53/udp"]
