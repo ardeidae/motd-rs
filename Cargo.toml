@@ -9,7 +9,7 @@ repository = "https://github.com/ardeidae/motd-rs"
 readme = "README.md"
 keywords = ["motd", "linux", "sysadmin", "dashboard", "login"]
 categories = ["command-line-utilities"]
-include = ["/src/**/*.rs", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE"]
+include = ["/src/**/*.rs", "/Cargo.toml", "/Cargo.lock", "/README.md", "/CHANGELOG.md", "/LICENSE"]
 
 [dependencies]
 libc = "0.2"

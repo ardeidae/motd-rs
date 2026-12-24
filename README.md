@@ -16,7 +16,7 @@ the day.
 <sub>The same machine with the default ASCII icons, for terminals without a Nerd Font.</sub>
 
 > **Status: early development.** The output format and the configuration
-> keys can still change.
+> keys can still change. See the [changelog](CHANGELOG.md).
 
 ## What it shows
 

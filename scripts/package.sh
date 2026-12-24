@@ -52,7 +52,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/$name/packaging"
 install -m 755 "$bin" "$stage/$name/motd-rs"
-install -m 644 README.md LICENSE "$stage/$name/"
+install -m 644 README.md CHANGELOG.md LICENSE "$stage/$name/"
 for item in packaging/*; do
     case $item in
         packaging/deb | packaging/rpm) ;; # package scripts, of no use by hand
