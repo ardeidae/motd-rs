@@ -16,7 +16,7 @@ env:
   MSRV: "1.89"
   # Release binary size budget: 2 MiB.
   MAX_BINARY_BYTES: "2097152"
-  # Highest accepted median run time. The goal is 10 ms: this leaves room for
+  # Highest accepted median run time. A PC takes a few ms: this leaves room for
   # the noise of shared runners.
   MAX_MEDIAN_MS: "20"
 

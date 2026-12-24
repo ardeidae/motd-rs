@@ -76,7 +76,8 @@ report is shown twice at each login.
 
 - **Live, by `pam_motd`**: copy the script to `/etc/update-motd.d/50-motd-rs` and make it
   executable. `pam_motd` runs it at each login, with colours and UTF-8 (also, without showing
-  anything, for each `scp`, `sftp` and `ssh host command`: about 10 ms). To hide the stock
+  anything, for each `scp`, `sftp` and `ssh host command`: a few milliseconds on a PC, 20 to
+  30 ms on a Raspberry Pi 4). To hide the stock
   messages, `chmod -x` the other scripts there rather than deleting them.
 - **Live, by the shell**: copy the script to `/etc/profile.d/motd-rs.sh`. It runs in your
   terminal when an interactive login shell starts, once per session (not again in tmux panes
