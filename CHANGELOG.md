@@ -1,8 +1,8 @@
 # Changelog
 
 Notable changes of motd-rs, for the people who use it. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/).
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The README says
+[what a version number promises](README.md#versions).
 
 ## [Unreleased]
 

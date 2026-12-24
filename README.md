@@ -16,7 +16,8 @@ the day.
 <sub>The same machine with the default ASCII icons, for terminals without a Nerd Font.</sub>
 
 > **Status: early development.** The output format and the configuration
-> keys can still change. See the [changelog](CHANGELOG.md).
+> keys can still change until 1.0.0. See the [changelog](CHANGELOG.md) and
+> [what a version number promises](#versions).
 
 ## What it shows
 
@@ -51,15 +52,54 @@ the ones in trouble first.
 
 ## Install
 
+> **Before 1.0.0 is released**, the releases page is empty and `cargo install motd-rs` gives
+> 0.1.0, which only prints the host line. Until then, sign in to GitHub and take the `packages`
+> artifact of the latest [CI run](https://github.com/ardeidae/motd-rs/actions/workflows/ci.yml?query=branch%3Amain)
+> (bottom of its summary page), or install the development version with cargo.
+
+Download the file for your machine from the [releases page](https://github.com/ardeidae/motd-rs/releases).
+All of them hold the same static binary, which needs no library.
+
+| System | `uname -m` | File |
+|---|---|---|
+| Debian, Ubuntu, Raspberry Pi OS | `x86_64` | `motd-rs_*_amd64.deb` |
+| | `aarch64` | `motd-rs_*_arm64.deb` |
+| | `armv6l`, `armv7l` | `motd-rs_*_armhf.deb` |
+| Fedora, RHEL and its rebuilds | `x86_64` | `motd-rs-*.x86_64.rpm` |
+| | `aarch64` | `motd-rs-*.aarch64.rpm` |
+| Any other distribution | all of the above | `motd-rs-*.tar.gz` |
+
+A Raspberry Pi can run a 64-bit kernel with a 32-bit system: there, `dpkg --print-architecture`
+gives the right name (`arm64` or `armhf`).
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS    # optional, with SHA256SUMS from the same page
+
+sudo apt install ./motd-rs_*_amd64.deb           # Debian, Ubuntu, Raspberry Pi OS
+sudo dnf install ./motd-rs-*.x86_64.rpm          # Fedora, RHEL and its rebuilds
+```
+
+The packages are not signed: recent Fedora releases refuse them with `rpm -i`, but accept them with
+`dnf install`. They also install the manual page, the shell completions and
+`/etc/motd-rs/config.toml`; an upgrade keeps your changes to that file. To upgrade, install the
+newer file the same way.
+
+From the tarball, copy the binary, then the other files you want from its `packaging/` directory
+as described below:
+
+```sh
+tar -xzf motd-rs-*.tar.gz
+sudo install -m 755 motd-rs-*/motd-rs /usr/bin/motd-rs
+```
+
+With cargo (the binary only, in `~/.cargo/bin`):
+
 ```sh
 cargo install motd-rs                                       # latest release
 cargo install --git https://github.com/ardeidae/motd-rs     # current development version
 ```
 
-Every CI run also builds static binaries (x86_64, aarch64, ARMv6 for every
-Raspberry Pi) and packages (`.deb` for amd64, arm64 and armhf, `.rpm` for x86_64
-and aarch64), downloadable from the run's artifacts. Until the first release, take
-them there or [build them yourself](#packages).
+You can also [build the packages](#build-the-packages) yourself.
 
 ### Show it at login
 
@@ -230,6 +270,21 @@ fooled into showing green while the real service is down:
 - systemd (239 or later) for the services section; without it, as in most
   containers, the rest still works and processes can be watched by name.
 
+## Versions
+
+From 1.0.0 on, versions follow [Semantic Versioning](https://semver.org/). Within a major
+version, these stay compatible:
+
+- the command-line options and the exit codes;
+- the configuration keys and their meaning: a file that works keeps working;
+- the JSON output: new keys can appear, so ignore those you do not know. Removing or renaming
+  a key, or changing its meaning, raises `schema_version` and needs a new major version.
+
+The text output is made for people and is **not** covered: its layout, wording and colours can
+improve in any version. In a script, use `--format json`. New sections and alerts, and changes to
+the default configuration values, can come in a minor version and are listed in the
+[changelog](CHANGELOG.md).
+
 ## Development
 
 ```sh
@@ -246,7 +301,7 @@ and in ASCII, without depending on the machine running them. The screenshot
 above and the command outputs in this README are produced by the same tests:
 they fail when either is out of date.
 
-### Packages
+### Build the packages
 
 ```sh
 scripts/package.sh tools                                 # once: cargo-deb and cargo-generate-rpm
@@ -260,10 +315,6 @@ scripts/test-packages.sh                                 # install and remove th
 
 Pushing a tag that matches the version in `Cargo.toml` (`v1.0.0`) runs the whole CI, then
 creates a draft release with the packages and their `SHA256SUMS`, to publish by hand.
-
-Install them with `apt install ./<file>.deb` or `dnf install ./<file>.rpm` (recent Fedora
-releases refuse an unsigned package with `rpm -i`). Upgrades keep your changes to
-`/etc/motd-rs/config.toml`.
 
 ## License
 
