@@ -280,6 +280,110 @@ fooled into showing green while the real service is down:
 - systemd (239 or later) for the services section; without it, as in most
   containers, the rest still works and processes can be watched by name.
 
+## FAQ
+
+The configuration examples go in `/etc/motd-rs/config.toml`. Merge them into the sections already
+there, since a section can appear only once, then run `motd-rs --check-config`.
+
+### Is something running in the background?
+
+Not with the `.deb`: `pam_motd` starts `motd-rs` at each login, and it exits once the report is
+printed. The systemd timer is an alternative, which prepares the report every 5 minutes. Both
+packages install it turned off. See [the three ways](#show-it-at-login).
+
+### Ubuntu still shows its own messages. How do I hide them?
+
+They come from other scripts in `/etc/update-motd.d`. Turn off the ones that repeat what
+`motd-rs` shows, and keep the others, such as the available updates (names can vary, list them with
+`ls -l /etc/update-motd.d`):
+
+```sh
+cd /etc/update-motd.d
+sudo chmod -x 00-header 50-landscape-sysinfo 98-reboot-required    # chmod +x to undo
+```
+
+### The report is shown twice
+
+Two of [the three ways](#show-it-at-login) are active: for example the package's script and a copy
+of `motd-rs.sh` in `/etc/profile.d`, or the timer. Keep only one.
+
+### How do I turn it off, or remove it?
+
+On Debian and Ubuntu:
+
+```sh
+sudo chmod -x /etc/update-motd.d/50-motd-rs    # no longer shown at login, still installed
+sudo apt purge motd-rs                         # removed, configuration included
+```
+
+`apt remove` keeps the files in `/etc`. On Fedora and RHEL, use
+`systemctl disable --now motd-rs.timer` and `dnf remove motd-rs`.
+
+### How do I hide some disks, such as Kubernetes volumes?
+
+Add their mount points to `exclude`. Your list replaces the default one, so repeat the entries you
+want to keep. `*` also matches `/`:
+
+```toml
+[disks]
+exclude = ["/boot", "/boot/efi", "/snap/*", "/var/lib/kubelet/*"]
+```
+
+A disk that is hidden no longer raises an alert when it is full.
+
+### Why do I see fewer disks than at login?
+
+At login the report runs as root. An ordinary user cannot look into some mount points, and they
+are left out.
+
+### How do I watch my services and ports?
+
+Nothing is watched by default. For a web server:
+
+```toml
+[services]
+watch = ["nginx", "postgresql", "process:my-worker"]
+
+[ports]
+watch = ["22/tcp", "443/tcp"]
+```
+
+### Can I make it shorter?
+
+Choose the parts to show, and their order:
+
+```toml
+[display]
+header  = ["host", "load", "alerts"]
+columns = ["disks", "memory"]
+```
+
+### I see empty boxes or odd symbols instead of icons
+
+`icons = "nerd"` needs a [Nerd Font](https://www.nerdfonts.com/) in the terminal you connect
+**from**, not on the server. Without one, keep the default:
+
+```toml
+[display]
+icons = "ascii"
+```
+
+### What does `?` mean?
+
+The value could not be read, or not in time. When a whole section failed, the JSON says why:
+
+```sh
+motd-rs --format json | jq '.sections | map_values(.error | select(. != null))'
+```
+
+### Can I use it in a monitoring script?
+
+Yes, with the JSON. `motd-rs` itself exits with 0 even when something is critical, so test the status:
+
+```sh
+motd-rs --format json | jq -e '.status != "crit"' > /dev/null || echo "problem on $(hostname)"
+```
+
 ## Versions
 
 From 1.0.0 on, versions follow [Semantic Versioning](https://semver.org/). Within a major

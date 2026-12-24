@@ -87,3 +87,34 @@ fn readme_shows_the_current_output() {
         );
     }
 }
+
+/// The configuration examples are accepted by the program, so that none can
+/// be copied from the README with a key that no longer exists.
+#[test]
+fn readme_config_examples_are_valid() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("README.md");
+    let readme = std::fs::read_to_string(&path).unwrap();
+    let examples: Vec<&str> = readme
+        .split("\n```toml\n")
+        .skip(1)
+        .map(|rest| rest.split("\n```").next().unwrap())
+        .collect();
+    assert!(examples.len() > 1, "no example found");
+    for (index, example) in examples.iter().enumerate() {
+        let file =
+            std::env::temp_dir().join(format!("motd-rs-readme-{}-{index}", std::process::id()));
+        std::fs::write(&file, example).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_motd-rs"))
+            .arg("--check-config")
+            .arg("--config")
+            .arg(&file)
+            .output()
+            .unwrap();
+        std::fs::remove_file(&file).unwrap();
+        assert!(
+            out.status.success(),
+            "{example}\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}
