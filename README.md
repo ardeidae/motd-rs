@@ -25,9 +25,7 @@ The only alert missing is the one about a rejected config file.</sub>
 
 </details>
 
-> **Status: early development.** The output format and the configuration
-> keys can still change until 1.0.0. See the [changelog](CHANGELOG.md) and
-> [what a version number promises](#versions).
+See the [changelog](CHANGELOG.md), and [what a version number promises](#versions).
 
 ## What it shows
 
@@ -61,11 +59,6 @@ the ones in trouble first.
 - **Wide support**: Debian, Ubuntu, Raspberry Pi OS, RHEL and its rebuilds (8+), Fedora; x86_64, aarch64 and 32-bit ARM.
 
 ## Install
-
-> **Before 1.0.0 is released**, the releases page is empty and `cargo install motd-rs` gives
-> 0.1.0, which only prints the host line. Until then, sign in to GitHub and take the `packages`
-> artifact of the latest [CI run](https://github.com/ardeidae/motd-rs/actions/workflows/ci.yml?query=branch%3Amain)
-> (bottom of its summary page), or install the development version with cargo.
 
 Download the file for your machine from the [releases page](https://github.com/ardeidae/motd-rs/releases).
 All of them hold the same static binary, which needs no library.
@@ -187,8 +180,6 @@ Options:
 Config search (first found wins): --config, $MOTD_RS_CONFIG,
 $XDG_CONFIG_HOME/motd-rs/config.toml (not for root), /etc/motd-rs/config.toml.
 --width, --icons, --color and --charset win over the config file.
-
-This is an early development version: the output format can still change.
 ```
 <!-- end: motd-rs --help -->
 
@@ -395,7 +386,8 @@ version, these stay compatible:
   a key, or changing its meaning, raises `schema_version` and needs a new major version.
 
 The text output is made for people and is **not** covered: its layout, wording and colours can
-improve in any version. In a script, use `--format json`. New sections and alerts, and changes to
+improve in any version. In a script, use `--format json`. The Rust library in the crate only
+serves the program and its tests: its API is **not** covered either. New sections and alerts, and changes to
 the default configuration values, can come in a minor version and are listed in the
 [changelog](CHANGELOG.md).
 

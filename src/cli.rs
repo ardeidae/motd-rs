@@ -39,8 +39,6 @@ Options:
 Config search (first found wins): --config, $MOTD_RS_CONFIG,
 $XDG_CONFIG_HOME/motd-rs/config.toml (not for root), /etc/motd-rs/config.toml.
 --width, --icons, --color and --charset win over the config file.
-
-This is an early development version: the output format can still change.
 ";
 
 /// What the program was asked to do.

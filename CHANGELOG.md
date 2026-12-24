@@ -4,9 +4,9 @@ Notable changes of motd-rs, for the people who use it. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The README says
 [what a version number promises](README.md#versions).
 
-## [Unreleased]
+## [1.0.0] - 2026-12-24
 
-First complete version, to be released as 1.0.0.
+First complete version.
 
 ### Added
 
@@ -46,5 +46,5 @@ First complete version, to be released as 1.0.0.
 
 Published on crates.io to reserve the name. It only prints the host line.
 
-[Unreleased]: https://github.com/ardeidae/motd-rs/commits/main
+[1.0.0]: https://github.com/ardeidae/motd-rs/releases/tag/v1.0.0
 [0.1.0]: https://crates.io/crates/motd-rs/0.1.0
