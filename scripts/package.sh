@@ -66,7 +66,18 @@ for format in $formats; do
     case $format in
         # The release profile has stripped the binary already.
         deb) cargo deb --quiet --no-build --no-strip --target "$target" -o "$out/" ;;
-        rpm) cargo generate-rpm --target "$target" -o "$out/" ;;
+        # An rpm version cannot hold a "-". "~" sorts before the final
+        # version (1.0.0~rc1 < 1.0.0); cargo-deb does the same by itself.
+        rpm)
+            cargo generate-rpm --target "$target" -o "$out/" \
+                --set-metadata "version = \"$(echo "$version" | sed 's/-/~/')\""
+            ;;
     esac
+done
+# GitHub renames release files with a "~", and they would no longer match
+# SHA256SUMS. Only the file name changes, not the version inside.
+for file in "$out"/*~*; do
+    [ -e "$file" ] || continue # no match: not a pre-release
+    mv "$file" "$out/$(basename "$file" | tr '~' '.')"
 done
 ls -l "$out"
